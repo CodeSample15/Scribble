@@ -538,16 +538,53 @@ AST_Nib_Pair_t parse_exp_pow(Nibbler nibbler) {
     return {nibbler, exp_not};
 }
 
-//['!'] , exp_primary
+//['!'] , exp_neg
 AST_Nib_Pair_t parse_exp_not(Nibbler nibbler) {
-    AST_Node not_node, exp_primary;
+    AST_Node not_node, exp_neg;
 
     tie(nibbler, not_node) = opt(nibbler, TOK_TYPE::NOT);
-    tie(nibbler, exp_primary) = parse_exp_primary(nibbler);
+    tie(nibbler, exp_neg) = parse_exp_neg(nibbler);
 
     if(not_node.type != NON) {
-        push_children(not_node, {exp_primary});
+        push_children(not_node, {exp_neg});
         return {nibbler, not_node};
+    }
+
+    return {nibbler, exp_neg};
+}
+
+//['-'] , exp_primary
+AST_Nib_Pair_t parse_exp_neg(Nibbler nibbler) {
+    AST_Node minus_node, exp_primary;
+
+    tie(nibbler, minus_node) = opt(nibbler, TOK_TYPE::MINUS);
+    tie(nibbler, exp_primary) = parse_exp_primary(nibbler);
+
+    if(minus_node.type != NON) {
+        //create a new node to multiply result by -1
+        AST_Node negative, res;
+        
+        negative.type = NODE_TYPE::EXP_PRIMARY;
+        negative.tok = make_shared<Token>(Token{
+            minus_node.tok->line,
+            minus_node.tok->start_col,
+            minus_node.tok->end_col,
+            "-1",
+            TOK_TYPE::INT_LITERAL
+        });
+
+        res.type = NODE_TYPE::EXP_MULT;
+        res.tok = make_shared<Token>(Token{
+            minus_node.tok->line,
+            minus_node.tok->start_col,
+            minus_node.tok->end_col,
+            "*",
+            TOK_TYPE::STAR
+        });
+
+        push_children(res, {negative, exp_primary});
+
+        return {nibbler, res};
     }
 
     return {nibbler, exp_primary};
@@ -687,6 +724,9 @@ AST_Nib_Pair_t require(Nibbler nibbler, TOK_TYPE type) {
 
             case TOK_TYPE::NOT:
                 tmp.type = NODE_TYPE::EXP_NOT;
+                break;
+            case TOK_TYPE::MINUS:
+                tmp.type = NODE_TYPE::EXP_NEG;
                 break;
             case TOK_TYPE::POW:
                 tmp.type = NODE_TYPE::EXP_POW;

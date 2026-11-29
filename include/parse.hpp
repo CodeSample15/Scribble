@@ -83,6 +83,7 @@ AST_Nib_Pair_t parse_exp_add(Nibbler nibbler);
 AST_Nib_Pair_t parse_exp_mult(Nibbler nibbler);
 AST_Nib_Pair_t parse_exp_pow(Nibbler nibbler);
 AST_Nib_Pair_t parse_exp_not(Nibbler nibbler);
+AST_Nib_Pair_t parse_exp_neg(Nibbler nibbler);
 AST_Nib_Pair_t parse_exp_primary(Nibbler nibbler);
 
 AST_Nib_Pair_t parse_chained_identifier(Nibbler nibbler);
