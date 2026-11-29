@@ -14,18 +14,18 @@
 #define PreMadeFunctions std::unordered_map<std::string, std::function<Interpreter::AnyValue(std::vector<Interpreter::AnyValue>)>>
 
 // function modifiers
-#define COROUTINE_MODIFIER "Coroutine"
+#define COROUTINE_MODIFIER "coroutine"
 
 namespace Interpreter {
     enum EVAL_RES_TYPE : uint8_t {
         None,
+
         Num,
         Float,
         Bool,
         String,
         GameObject,
-
-        RETURN, // for returning from a function without a value
+        RETURN, // for returning from a function without a value. TODO: change this logic this is confusing af to read
     };
 
     struct AnyValue {
@@ -55,5 +55,25 @@ namespace Interpreter {
     extern std::unordered_map<std::string, EVAL_RES_TYPE> ValidDTypes;
 
     void InitRuntime();
-    AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables=nullptr, std::shared_ptr<SymbolTable> memTable=nullptr);
+
+    /*
+        Eval is a recursive function that converts a node in an AST to an AnyValue, which as the name suggests can represent any value.
+
+        Params:
+            - root: The node to start a tree-walk evaluation from
+
+            - returnContext: A pointer to a shared resource between each recursive call. If a function returns, 
+            it will set the value pointed to by returnContex to the return value. All other recursive calls will see this change
+            and stop evaluating. 
+
+            - ownedGlobalVariables: a vector that keeps track of each owned global variables by this call to eval. This prevents
+            deadlock when attempting to access multiple global variables since the same lock won't be aquired twice.
+
+            - memTable: a pointer to the function call's memory table.
+
+            - readOnlyStopFlag: Only used for coroutines, this will be set to true when the function should terminate immediately, regardless
+            of how much more it needs to execute. This is to keep shutdown of Scribble programs quick when the main thread terminates.
+
+    */
+    AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables=nullptr, std::shared_ptr<SymbolTable> memTable=nullptr, std::shared_ptr<bool> readOnlyStopFlag=nullptr);
 }
