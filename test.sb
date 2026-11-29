@@ -1,17 +1,14 @@
-GameObject player
-
 :START: {
-    player.width = 50
-    player.height = 50
-    player.color_r = 0
+    
 }
 
 :UPDATE: {
-    player.x += $JOY_X * $DTIME * 5
-    player.y += -$JOY_Y * $DTIME * 5
-    player.draw()
+    
+}
 
-    if $BTN_ESC {
-        return
+[coroutine]
+func co() {
+    repeat 10000000 # i {
+        :print(""+i)
     }
 }

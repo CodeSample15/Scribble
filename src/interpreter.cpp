@@ -21,6 +21,9 @@ unordered_map<string, shared_ptr<AST_Node>> Interpreter::Functions;
 PreMadeFunctions Interpreter::BuiltInFunctions;
 unordered_map<string, EVAL_RES_TYPE> Interpreter::ValidDTypes;
 
+// functions that have been labeled as coroutines and will start running on their on in a separate thread
+vector<shared_ptr<AST_Node>> Coroutines;
+
 // Helper functions
 shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent);
 EVAL_RES_TYPE dtypeFromIdent(shared_ptr<AST_Node> node);
@@ -472,13 +475,23 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
         }
 
         case NODE_TYPE::FUNCTION_DEF: {
-            string ident = root->children[0]->type == NODE_TYPE::IDENT ?
-                            root->children[0]->tok->lexeme : root->children[1]->tok->lexeme;
+            vector<string> modifiers;
+            size_t identIndex = 0;
+            if(root->children[0]->type == NODE_TYPE::FUNCTION_MODIFIER) {
+                identIndex = 1;
+                for(auto &mod : root->children[0]->children)
+                    modifiers.push_back(mod->tok->lexeme);
+            }
+
+            string ident = root->children[identIndex]->tok->lexeme;
 
             if(Functions.find(ident) != Functions.end())
                 throwScribbleError(root->children[0], "Function name already exists", ERR_TYPE::BAD_NAME);
 
-            Functions.insert({ident, root});
+            if(find(modifiers.begin(), modifiers.end(), COROUTINE_MODIFIER) != modifiers.end())
+                Coroutines.push_back(root);
+            else
+                Functions.insert({ident, root});
             break;
         }
 

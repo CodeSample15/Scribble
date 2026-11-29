@@ -13,6 +13,9 @@
 #define SymbolTableValues std::vector< std::pair< std::string, Interpreter::AnyValue > >
 #define PreMadeFunctions std::unordered_map<std::string, std::function<Interpreter::AnyValue(std::vector<Interpreter::AnyValue>)>>
 
+// function modifiers
+#define COROUTINE_MODIFIER "Coroutine"
+
 namespace Interpreter {
     enum EVAL_RES_TYPE : uint8_t {
         None,
