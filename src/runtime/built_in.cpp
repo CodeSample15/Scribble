@@ -1,3 +1,4 @@
+#include <thread>
 #include <memory>
 #include <chrono>
 
@@ -6,6 +7,8 @@
 #include "err.hpp"
 #include "debug.hpp"
 
+#define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
+
 using namespace std;
 using namespace Interpreter;
 
@@ -13,8 +16,7 @@ using namespace Interpreter;
 AnyValue BI_fun_print(vector<AnyValue>);
 AnyValue BI_fun_shape(vector<AnyValue>);
 AnyValue BI_fun_len(vector<AnyValue>);
-
-AnyValue noValue();
+AnyValue BI_fun_wait(vector<AnyValue>);
 
 static chrono::steady_clock::time_point LastFrameTime;
 static bool RanFirstFrame = false;
@@ -43,6 +45,7 @@ void BuiltIn::init(SymbolTableValues &memory, PreMadeFunctions &funcs) {
     funcs.insert({PRINT_FUNC_NAME, BI_fun_print});
     funcs.insert({SHAPE_FUNC_NAME, BI_fun_shape});
     funcs.insert({LEN_FUNC_NAME, BI_fun_len});
+    funcs.insert({WAIT_FUNC_NAME, BI_fun_wait});
 }
 
 void BuiltIn::update(SymbolTableValues &memory) {
@@ -94,14 +97,17 @@ void BuiltIn::update(SymbolTableValues &memory) {
 // define built in functions
 AnyValue BI_fun_print(vector<AnyValue> args) {
     assert_arg_types(PRINT_FUNC_NAME, {EVAL_RES_TYPE::String}, args);
+    if(args[0].dimension.size() != 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
+        throw ScribbleErr{0,0, "Function got argument with dimension!={1}", ERR_TYPE::INVALID_FUN_CALL};
+
     log(*(string*)args[0].value.get());
-    return noValue();
+    return NOVALUE;
 }
 
 AnyValue BI_fun_shape(vector<AnyValue> args) {
     assert_arg_types(LEN_FUNC_NAME, {EVAL_RES_TYPE::None}, args); // None type expected because arg can be of any type
     if(args[0].dimension.size() == 0)
-        throw ScribbleErr{0,0, "Function got invalid parameter", ERR_TYPE::INVALID_FUN_CALL};
+        throw ScribbleErr{0,0, "Function got invalid argument", ERR_TYPE::INVALID_FUN_CALL};
 
     shared_ptr<vector<AnyValue>> res = make_shared<vector<AnyValue>>();
     for(int i : args[0].dimension) {
@@ -122,7 +128,7 @@ AnyValue BI_fun_shape(vector<AnyValue> args) {
 AnyValue BI_fun_len(vector<AnyValue> args) {
     assert_arg_types(LEN_FUNC_NAME, {EVAL_RES_TYPE::None}, args); // None type expected because arg can be of any type
     if(args[0].dimension.size() == 0)
-        throw ScribbleErr{0,0, "Function got invalid parameter", ERR_TYPE::INVALID_FUN_CALL};
+        throw ScribbleErr{0,0, "Function got invalid argument", ERR_TYPE::INVALID_FUN_CALL};
 
     SCRIBBLE_NUM_REP res = args[0].dimension[0];
 
@@ -131,6 +137,25 @@ AnyValue BI_fun_len(vector<AnyValue> args) {
         make_shared<SCRIBBLE_NUM_REP>(res),
         EVAL_RES_TYPE::Num
     };
+}
+
+AnyValue BI_fun_wait(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+    if(args[0].dimension.size() != 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
+        throw ScribbleErr{0,0, "Function got argument with dimension!={1}", ERR_TYPE::INVALID_FUN_CALL};
+
+    SCRIBBLE_FLOAT_REP sleepTime = 0;
+    if(args[0].type == EVAL_RES_TYPE::Num)
+        sleepTime = *(SCRIBBLE_NUM_REP*)args[0].value.get();
+    else if(args[0].type == EVAL_RES_TYPE::Float)
+        sleepTime = *(SCRIBBLE_FLOAT_REP*)args[0].value.get();
+    else
+        throw ScribbleErr{0,0, "Function expected argument type <Num> or <Float>", ERR_TYPE::INVALID_FUN_CALL};
+    
+    this_thread::sleep_for(chrono::milliseconds(size_t(1000*sleepTime)));
+
+    return NOVALUE;
 }
 
 // define helper functions
@@ -155,12 +180,4 @@ void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyVal
             throw ScribbleErr{0,0, "Invalid call to '" + funName + "': Expected arguments of types <" + expectedTypes + ">", ERR_TYPE::INVALID_FUN_CALL};
         }
     }
-}
-
-AnyValue noValue() {
-    AnyValue t;
-    t.dimension = {};
-    t.value = nullptr;
-    t.type = EVAL_RES_TYPE::None;
-    return t;
 }
