@@ -54,6 +54,9 @@ void load_parser_tests(vector<test_t> &tests) {
     tests.emplace_back("PARSE: Expression 20", [&]{ test_return_type("true", parse_expression, NODE_TYPE::EXP_PRIMARY); });
     tests.emplace_back("PARSE: Expression 21", [&]{ test_return_type("false", parse_expression, NODE_TYPE::EXP_PRIMARY); });
     tests.emplace_back("PARSE: Expression 22", [&]{ test_return_type("23.34", parse_expression, NODE_TYPE::EXP_PRIMARY); });
+    tests.emplace_back("PARSE: Expression 23", [&]{ test_return_type("-1", parse_expression, NODE_TYPE::EXP_MULT); });
+    tests.emplace_back("PARSE: Expression 24", [&]{ test_return_type("-(a+b/2)", parse_expression, NODE_TYPE::EXP_MULT); });
+    tests.emplace_back("PARSE: Expression 25", [&]{ test_return_type("-a", parse_expression, NODE_TYPE::EXP_MULT); });
 
     tests.emplace_back(TEST_NAME_FOR_SPACE, []{});
 
