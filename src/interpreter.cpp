@@ -67,6 +67,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
             if(UpdateFunction==nullptr) throwScribbleError(root, ":UPDATE: function", ERR_TYPE::MISSING_REQUIRED);
 
+            // Start coroutines, if any
+            for(auto &routine : Coroutines) {
+                //eval(routine->children[routine->children.size()-1], funcReturnCtx, ownedGlobalVariables, funMemTable);
+            }
+
             // Init graphical window (SFML)
             Graphics::init();
 
