@@ -8,7 +8,6 @@ GameObject player
     player.x += $JOY_X * $DTIME * 5
     player.y += -$JOY_Y * $DTIME * 5
     player.draw()
-
     if $BTN_ESC {
         return
     }
@@ -17,7 +16,10 @@ GameObject player
 [coroutine]
 func co() {
     while true {
-        :print("hello")
-        :wait(1)
+        if player.color_r > 250 {
+            player.color_r = 0
+        }
+        player.color_r += 1
+        :wait(0.01)
     }
 }

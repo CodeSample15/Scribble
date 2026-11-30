@@ -95,27 +95,36 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             // Init graphical window (SFML)
             Graphics::init();
 
+            shared_ptr<ScribbleErr> err = nullptr;
+
             // Run main loop
             auto updateFunctionReturnCtx = make_shared<AnyValue>();
             updateFunctionReturnCtx->type = EVAL_RES_TYPE::None;
             while (updateFunctionReturnCtx->type == EVAL_RES_TYPE::None && Graphics::windowOpen()) {
                 Graphics::clearScreen();
 
-                eval(UpdateFunction->children[0], updateFunctionReturnCtx, nullptr, newScopeWithParent(memTable));
+                try {
+                    eval(UpdateFunction->children[0], updateFunctionReturnCtx, nullptr, newScopeWithParent(memTable));
+                } catch(ScribbleErr &e) {
+                    err = make_shared<ScribbleErr>(e);
+                    break;
+                }
 
                 Graphics::pollWindow();
                 BuiltIn::update(BuiltInVariables);
                 Graphics::renderScreen();
             }
 
-            if(Graphics::windowOpen()) 
-                Graphics::close();
-
-            // stop coroutines
+            // Stop coroutines
             *coroutineStopFlag = true;
             for(auto &t : runningCoroutines)
                 t.join();
 
+            if(Graphics::windowOpen()) 
+                Graphics::close();
+
+            // Only throw errors AFTER cleanup
+            if(err) throw *err;
             break;
         }
 
