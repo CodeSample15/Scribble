@@ -71,24 +71,29 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
             if(UpdateFunction==nullptr) throwScribbleError(root, ":UPDATE: function", ERR_TYPE::MISSING_REQUIRED);
 
+            // Run start function before anything else
+            eval(StartFunction->children[0], make_shared<AnyValue>(), nullptr, newScopeWithParent(memTable));
+
             // Start coroutines, if any
             vector<thread> runningCoroutines;
             shared_ptr<bool> coroutineStopFlag = make_shared<bool>(false);
             for(auto &cr : CoroutineFunctions) {
                 // make the return context and mem table for the coroutine
+                auto routineName = cr->children[cr->children.size()-2]->tok->lexeme;
                 auto routineReturnCtx = make_shared<AnyValue>();
                 auto routineMemTable = newScopeWithParent(memTable);
-                runningCoroutines.push_back(move(thread([cr, routineReturnCtx, routineMemTable, coroutineStopFlag]{
+                runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable, coroutineStopFlag] {
                     // run the body node in the function declaration
-                    eval(cr->children[cr->children.size()-1], routineReturnCtx, nullptr, routineMemTable, coroutineStopFlag);
-                })));
+                    try {
+                        eval(cr->children[cr->children.size()-1], routineReturnCtx, nullptr, routineMemTable, coroutineStopFlag);
+                    } catch(ScribbleErr &e) {
+                        logErr("Coroutine '" + routineName + "' failed at [line, col] = (" + to_string(e.line) + ", " + to_string(e.col) + ")\nReason: " + e.msg);
+                    }
+                }));
             }
 
             // Init graphical window (SFML)
             Graphics::init();
-
-            // Run start function
-            eval(StartFunction->children[0], make_shared<AnyValue>(), nullptr, newScopeWithParent(memTable));
 
             // Run main loop
             auto updateFunctionReturnCtx = make_shared<AnyValue>();

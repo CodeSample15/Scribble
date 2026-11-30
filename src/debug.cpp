@@ -7,6 +7,10 @@ void log(string s) {
     cout << s << endl;
 }
 
+void logErr(std::string s) {
+    cout << "ERROR: " << s << endl;
+}
+
 void print_tokens(vector<Token> &tokens) {
     for(Token& tok : tokens) {
         cout << token_to_string(tok) << endl;

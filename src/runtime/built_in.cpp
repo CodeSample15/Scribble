@@ -97,9 +97,6 @@ void BuiltIn::update(SymbolTableValues &memory) {
 // define built in functions
 AnyValue BI_fun_print(vector<AnyValue> args) {
     assert_arg_types(PRINT_FUNC_NAME, {EVAL_RES_TYPE::String}, args);
-    if(args[0].dimension.size() != 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
-        throw ScribbleErr{0,0, "Function got argument with dimension!={1}", ERR_TYPE::INVALID_FUN_CALL};
-
     log(*(string*)args[0].value.get());
     return NOVALUE;
 }
@@ -142,8 +139,8 @@ AnyValue BI_fun_len(vector<AnyValue> args) {
 AnyValue BI_fun_wait(vector<AnyValue> args) {
     if(args.size()!=1)
         throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
-    if(args[0].dimension.size() != 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
-        throw ScribbleErr{0,0, "Function got argument with dimension!={1}", ERR_TYPE::INVALID_FUN_CALL};
+    if(args[0].dimension.size() == 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
+        throw ScribbleErr{0,0, "Function got argument with dimension != {1}", ERR_TYPE::INVALID_FUN_CALL};
 
     SCRIBBLE_FLOAT_REP sleepTime = 0;
     if(args[0].type == EVAL_RES_TYPE::Num)
