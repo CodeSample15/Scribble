@@ -97,6 +97,8 @@ void BuiltIn::update(SymbolTableValues &memory) {
 // define built in functions
 AnyValue BI_fun_print(vector<AnyValue> args) {
     assert_arg_types(PRINT_FUNC_NAME, {EVAL_RES_TYPE::String}, args);
+    if(args[0].dimension.size() == 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
+        throw ScribbleErr{0,0, "Function got argument with dimension != {1}", ERR_TYPE::INVALID_FUN_CALL};
     log(*(string*)args[0].value.get());
     return NOVALUE;
 }
