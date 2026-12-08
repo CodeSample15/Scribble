@@ -17,6 +17,7 @@ AnyValue BI_fun_print(vector<AnyValue>);
 AnyValue BI_fun_shape(vector<AnyValue>);
 AnyValue BI_fun_len(vector<AnyValue>);
 AnyValue BI_fun_wait(vector<AnyValue>);
+AnyValue BI_fun_async(vector<AnyValue>);
 
 static chrono::steady_clock::time_point LastFrameTime;
 static bool RanFirstFrame = false;
@@ -46,6 +47,7 @@ void BuiltIn::init(SymbolTableValues &memory, PreMadeFunctions &funcs) {
     funcs.insert({SHAPE_FUNC_NAME, BI_fun_shape});
     funcs.insert({LEN_FUNC_NAME, BI_fun_len});
     funcs.insert({WAIT_FUNC_NAME, BI_fun_wait});
+    funcs.insert({ASYNC_FUNC_NAME, BI_fun_async});
 }
 
 void BuiltIn::update(SymbolTableValues &memory) {
@@ -156,6 +158,24 @@ AnyValue BI_fun_wait(vector<AnyValue> args) {
 
     return NOVALUE;
 }
+
+AnyValue BI_fun_async(vector<AnyValue> args) {
+    if(args.size()<1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected at least 1", ERR_TYPE::INVALID_FUN_CALL};
+    if(args[0].type != EVAL_RES_TYPE::String)
+        throw ScribbleErr{0,0, "Function expected arguments types <String>, <Any>, ...", ERR_TYPE::INVALID_FUN_CALL};
+
+    // extract the name of the function to run asynchronously
+    string funcName = *(string*)args[0].value.get();
+
+    // search for the function in the current execution environment
+    auto root = Functions.find(funcName);
+    if(root == Functions.end())
+        throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
+
+    // create a stack and return context and execute the function asynchronously
+}
+
 
 // define helper functions
 void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyValue> &args) {
