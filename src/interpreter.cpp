@@ -566,45 +566,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             }
 
             // create stack / scope
-            auto funMemTable = make_shared<SymbolTable>();
-            funMemTable->parent = nullptr;
-
-            // check if args match params
-            if(args.size() == params.size()) {
-                for(size_t i=0; i<args.size(); i++) {
-                    string name = params[i].second;
-
-                    if(isPrimitive(params[i].first) && isPrimitive(args[i].type)) {
-                        // convert the passed argument to a numerical value and then recast to target parameter type
-                        double rawArg = extractNumValue(args[i], root);
-
-                        // reassign type and automatically cast
-                        args[i].type = params[i].first;
-                        castAndAssign(args[i], rawArg);
-
-                        funMemTable->values.push_back({
-                            name,
-                            args[i]
-                        });
-                    }
-                    else if(!isPrimitive(params[i].first) && !isPrimitive(args[i].type)) {
-                        if(params[i].first == args[i].type) {
-                            // pass by reference
-                            funMemTable->values.push_back({
-                                name, 
-                                args[i]
-                            });
-                        } else {
-                            throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
-                        }
-                    }
-                    else {
-                        throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
-                    }
-                }
-            } else {
-                throwScribbleError(root->children[0], "Invalid number of arguments. Expected: " + to_string(params.size()) + ", got: " + to_string(args.size()), ERR_TYPE::INVALID_FUN_CALL);  
-            }
+            auto funMemTable = createMemTableFromArgs(root, params, args);
 
             // evaluate function call
             auto funcReturnCtx = make_shared<AnyValue>();

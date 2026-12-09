@@ -16,6 +16,7 @@ namespace Utils {
     double extractNumValue(Interpreter::AnyValue &val, std::shared_ptr<AST_Node> &node);
     void castAndAssign(Interpreter::AnyValue &val, double newVal, bool inPlace=false);
     void indexVariable(Interpreter::AnyValue* val, AST_Node* idx, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables, std::shared_ptr<Interpreter::SymbolTable> memTable);
+    std::shared_ptr<Interpreter::SymbolTable> createMemTableFromArgs(std::shared_ptr<AST_Node> &root, std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> params, std::vector<Interpreter::AnyValue> args);
 
     void throwScribbleError(std::shared_ptr<AST_Node> node, std::string message, ERR_TYPE type, std::shared_ptr<ScribbleErr> parent=nullptr);
 }

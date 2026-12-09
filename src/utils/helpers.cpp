@@ -179,6 +179,51 @@ void Utils::indexVariable(AnyValue* val, AST_Node* idx, shared_ptr<vector<size_t
     *val = valueFromArrayIndex(*val, index);
 }
 
+shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> &root, vector<pair<EVAL_RES_TYPE, string>> params, vector<AnyValue> args) {
+    // create stack / scope
+    auto funMemTable = make_shared<SymbolTable>();
+    funMemTable->parent = nullptr;
+
+    // check if args match params
+    if(args.size() == params.size()) {
+        for(size_t i=0; i<args.size(); i++) {
+            string name = params[i].second;
+
+            if(isPrimitive(params[i].first) && isPrimitive(args[i].type)) {
+                // convert the passed argument to a numerical value and then recast to target parameter type
+                double rawArg = extractNumValue(args[i], root);
+
+                // reassign type and automatically cast
+                args[i].type = params[i].first;
+                castAndAssign(args[i], rawArg);
+
+                funMemTable->values.push_back({
+                    name,
+                    args[i]
+                });
+            }
+            else if(!isPrimitive(params[i].first) && !isPrimitive(args[i].type)) {
+                if(params[i].first == args[i].type) {
+                    // pass by reference
+                    funMemTable->values.push_back({
+                        name, 
+                        args[i]
+                    });
+                } else {
+                    throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
+                }
+            }
+            else {
+                throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
+            }
+        }
+    } else {
+        throwScribbleError(root->children[0], "Invalid number of arguments. Expected: " + to_string(params.size()) + ", got: " + to_string(args.size()), ERR_TYPE::INVALID_FUN_CALL);  
+    }
+
+    return funMemTable;
+}
+
 void Utils::throwScribbleError(shared_ptr<AST_Node> node, string message, ERR_TYPE type, shared_ptr<ScribbleErr> parent) {
     size_t l = 0, c = 0;
 

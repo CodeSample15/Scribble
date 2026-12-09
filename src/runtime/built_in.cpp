@@ -174,6 +174,8 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
         throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
 
     // create a stack and return context and execute the function asynchronously
+
+    return NOVALUE;
 }
 
 
