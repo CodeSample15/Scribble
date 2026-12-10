@@ -14,7 +14,9 @@ using namespace Utils;
 using namespace std;
 
 vector<SharedSymbol> Interpreter::GlobalValues;
-SymbolTableValues Interpreter::BuiltInVariables; 
+SymbolTableValues Interpreter::BuiltInVariables;
+
+shared_ptr<bool> Interpreter::ThreadStopFlag = nullptr;
 
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
 shared_ptr<AST_Node> Interpreter::UpdateFunction = nullptr;
@@ -45,8 +47,8 @@ void Interpreter::InitRuntime() {
     BuiltIn::init(BuiltInVariables, BuiltInFunctions);
 }
 
-AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable, std::shared_ptr<bool> readOnlyStopFlag) {
-    if(readOnlyStopFlag != nullptr && *readOnlyStopFlag) 
+AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable) {
+    if(ThreadStopFlag != nullptr && *ThreadStopFlag) 
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::RETURN};
 
     if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) 
@@ -75,16 +77,16 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // Start coroutines, if any
             vector<thread> runningCoroutines;
-            shared_ptr<bool> coroutineStopFlag = make_shared<bool>(false);
+            ThreadStopFlag = make_shared<bool>(false);
             for(auto &cr : CoroutineFunctions) {
                 // make the return context and mem table for the coroutine
                 auto routineName = cr->children[cr->children.size()-2]->tok->lexeme;
                 auto routineReturnCtx = make_shared<AnyValue>();
                 auto routineMemTable = newScopeWithParent(memTable);
-                runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable, coroutineStopFlag] {
+                runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable] {
                     // run the body node in the function declaration
                     try {
-                        eval(cr->children[cr->children.size()-1], routineReturnCtx, nullptr, routineMemTable, coroutineStopFlag);
+                        eval(cr->children[cr->children.size()-1], routineReturnCtx, nullptr, routineMemTable);
                     } catch(ScribbleErr &e) {
                         logErr("Coroutine '" + routineName + "' failed at [line, col] = (" + to_string(e.line) + ", " + to_string(e.col) + ")\nReason: " + e.msg);
                     }
@@ -115,7 +117,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             }
 
             // Stop coroutines
-            *coroutineStopFlag = true;
+            *ThreadStopFlag = true;
+            if(runningCoroutines.size() > 0) log("Stopping threads...");
             for(auto &t : runningCoroutines)
                 t.join();
 
@@ -422,7 +425,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     return *returnContext;
 
                 auto ownedVariables = make_shared<vector<size_t>>();
-                eval(node, returnContext, ownedVariables, memTable, readOnlyStopFlag);
+                eval(node, returnContext, ownedVariables, memTable);
 
                 // clear locks on any global variables claimed by this line
                 for(auto &i : *ownedVariables)
@@ -488,14 +491,14 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // evaluate body of statement in a for loop
             for(size_t i=0; i<times; i++) {
-                eval(root->children[childIndex], returnContext, ownedGlobalVariables, functionScope, readOnlyStopFlag);
+                eval(root->children[childIndex], returnContext, ownedGlobalVariables, functionScope);
 
                 // if a counter variable was declared, auto increment it here
                 if(counterVar != nullptr)
                     *counterVar += 1;
 
                 if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
-                if(readOnlyStopFlag != nullptr && *readOnlyStopFlag) break;
+                if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
             }
             break;
         }
@@ -503,10 +506,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
         case NODE_TYPE::LOOP_WHILE: {
             AnyValue v = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
             while(extractNumValue(v, root->children[0]) != 0) {
-                eval(root->children[1], returnContext, ownedGlobalVariables, newScopeWithParent(memTable), readOnlyStopFlag);
+                eval(root->children[1], returnContext, ownedGlobalVariables, newScopeWithParent(memTable));
 
                 if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
-                if(readOnlyStopFlag != nullptr && *readOnlyStopFlag) break;
+                if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
                 v = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
             }
             break;

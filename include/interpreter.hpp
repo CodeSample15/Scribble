@@ -48,6 +48,9 @@ namespace Interpreter {
     extern std::vector<SharedSymbol> GlobalValues;
     extern SymbolTableValues BuiltInVariables;
 
+    // Global flag that will stop all concurrent threads from running once the main Scribble thread is shut down
+    extern std::shared_ptr<bool> ThreadStopFlag;
+
     extern std::shared_ptr<AST_Node> StartFunction;
     extern std::shared_ptr<AST_Node> UpdateFunction;
     extern std::unordered_map<std::string, std::shared_ptr<AST_Node>> Functions;
@@ -75,5 +78,5 @@ namespace Interpreter {
             of how much more it needs to execute. This is to keep shutdown of Scribble programs quick when the main thread terminates.
 
     */
-    AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables=nullptr, std::shared_ptr<SymbolTable> memTable=nullptr, std::shared_ptr<bool> readOnlyStopFlag=nullptr);
+    AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables=nullptr, std::shared_ptr<SymbolTable> memTable=nullptr);
 }
