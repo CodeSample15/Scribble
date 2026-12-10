@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "runtime/templates.hpp"
 #include "runtime/graphics.hpp"
 #include "debug.hpp"

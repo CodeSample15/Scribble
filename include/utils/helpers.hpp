@@ -3,6 +3,7 @@
 #include "interpreter.hpp"
 #include "err.hpp"
 
+//TODO: organize this mess
 namespace Utils {
     // Interpreter helper functions:
     void checkForAllowedDtype(Interpreter::AnyValue val, std::vector<Interpreter::EVAL_RES_TYPE> dtypes, std::shared_ptr<AST_Node> &node);
@@ -16,7 +17,9 @@ namespace Utils {
     double extractNumValue(Interpreter::AnyValue &val, std::shared_ptr<AST_Node> &node);
     void castAndAssign(Interpreter::AnyValue &val, double newVal, bool inPlace=false);
     void indexVariable(Interpreter::AnyValue* val, AST_Node* idx, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables, std::shared_ptr<Interpreter::SymbolTable> memTable);
-    std::shared_ptr<Interpreter::SymbolTable> createMemTableFromArgs(std::shared_ptr<AST_Node> &root, std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> params, std::vector<Interpreter::AnyValue> args);
+    std::shared_ptr<Interpreter::SymbolTable> createMemTableFromArgs(std::shared_ptr<AST_Node> root, std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> params, std::vector<Interpreter::AnyValue> args);
+    std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> getFuncParamsFromNode(std::shared_ptr<AST_Node> node);
+    Interpreter::EVAL_RES_TYPE dtypeFromIdent(std::shared_ptr<AST_Node> node);
 
     void throwScribbleError(std::shared_ptr<AST_Node> node, std::string message, ERR_TYPE type, std::shared_ptr<ScribbleErr> parent=nullptr);
 }

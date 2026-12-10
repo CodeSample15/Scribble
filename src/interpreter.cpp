@@ -27,7 +27,6 @@ static vector<shared_ptr<AST_Node>> CoroutineFunctions;
 
 // Helper functions
 shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent);
-EVAL_RES_TYPE dtypeFromIdent(shared_ptr<AST_Node> node);
 
 void Interpreter::InitRuntime() {
     StartFunction = nullptr;
@@ -552,18 +551,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             }
 
             // get parameter names and types
-            vector<pair<EVAL_RES_TYPE, string>> params;
-            for(auto &child : funPtr->children) {
-                if(child->type == NODE_TYPE::PARAMETERS) {
-                    for(size_t i=0; i<child->children.size()-1; i+=2) {
-                        EVAL_RES_TYPE type = dtypeFromIdent(child->children[i]);
-                        string name = child->children[i+1]->tok->lexeme;
-                        params.push_back({type, name});
-                    }
-
-                    break;
-                }
-            }
+            auto params = getFuncParamsFromNode(funPtr);
 
             // create stack / scope
             auto funMemTable = createMemTableFromArgs(root, params, args);
@@ -859,16 +847,4 @@ shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent) {
     auto child = make_shared<SymbolTable>();
     child->parent = parent;
     return child;
-}
-
-EVAL_RES_TYPE dtypeFromIdent(shared_ptr<AST_Node> node) {
-    if(node == nullptr || node->type != NODE_TYPE::VAR_TYPE)
-        throwScribbleError(node, "Variable type", ERR_TYPE::EXPECTED);
-
-    auto it = ValidDTypes.find(node->tok->lexeme);
-
-    if(it == ValidDTypes.end()) 
-        throwScribbleError(node, "Data type not recognized", ERR_TYPE::UNKNOWN_DTYPE);
-
-    return it->second;
 }

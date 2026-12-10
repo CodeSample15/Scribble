@@ -179,7 +179,7 @@ void Utils::indexVariable(AnyValue* val, AST_Node* idx, shared_ptr<vector<size_t
     *val = valueFromArrayIndex(*val, index);
 }
 
-shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> &root, vector<pair<EVAL_RES_TYPE, string>> params, vector<AnyValue> args) {
+shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root, vector<pair<EVAL_RES_TYPE, string>> params, vector<AnyValue> args) {
     // create stack / scope
     auto funMemTable = make_shared<SymbolTable>();
     funMemTable->parent = nullptr;
@@ -222,6 +222,34 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> &root
     }
 
     return funMemTable;
+}
+
+std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> Utils::getFuncParamsFromNode(std::shared_ptr<AST_Node> node) {
+    vector<pair<EVAL_RES_TYPE, string>> params;
+    for(auto &child : node->children) {
+        if(child->type == NODE_TYPE::PARAMETERS) {
+            for(size_t i=0; i<child->children.size()-1; i+=2) {
+                EVAL_RES_TYPE type = dtypeFromIdent(node->children[i]);
+                string name = child->children[i+1]->tok->lexeme;
+                params.push_back({type, name});
+            }
+
+            break;
+        }
+    }
+    return params;
+}
+
+EVAL_RES_TYPE Utils::dtypeFromIdent(shared_ptr<AST_Node> node) {
+    if(node == nullptr || node->type != NODE_TYPE::VAR_TYPE)
+        throwScribbleError(node, "Variable type", ERR_TYPE::EXPECTED);
+
+    auto it = ValidDTypes.find(node->tok->lexeme);
+
+    if(it == ValidDTypes.end()) 
+        throwScribbleError(node, "Data type not recognized", ERR_TYPE::UNKNOWN_DTYPE);
+
+    return it->second;
 }
 
 void Utils::throwScribbleError(shared_ptr<AST_Node> node, string message, ERR_TYPE type, shared_ptr<ScribbleErr> parent) {

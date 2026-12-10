@@ -4,6 +4,7 @@
 
 #include "runtime/built_in.hpp"
 #include "runtime/graphics.hpp"
+#include "utils/helpers.hpp"
 #include "err.hpp"
 #include "debug.hpp"
 
@@ -169,11 +170,16 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
     string funcName = *(string*)args[0].value.get();
 
     // search for the function in the current execution environment
-    auto root = Functions.find(funcName);
-    if(root == Functions.end())
+    auto funcRoot = Functions.find(funcName);
+    if(funcRoot == Functions.end())
         throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
 
     // create a stack and return context and execute the function asynchronously
+    auto params = Utils::getFuncParamsFromNode(funcRoot->second);
+    vector<AnyValue> funcArgs(args.begin()+1, args.end());
+    auto funcStack = Utils::createMemTableFromArgs(nullptr, params, funcArgs);
+
+    // 
 
     return NOVALUE;
 }
