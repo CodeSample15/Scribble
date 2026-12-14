@@ -174,12 +174,7 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
     if(funcRoot == Functions.end())
         throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
 
-    // create a stack and return context and execute the function asynchronously
-    auto params = Utils::getFuncParamsFromNode(funcRoot->second);
-    vector<AnyValue> funcArgs(args.begin()+1, args.end());
-    auto funcStack = Utils::createMemTableFromArgs(nullptr, params, funcArgs);
-
-    // queue thread to be ran
+    // queue function to be ran on a separate thread
     
 
     return NOVALUE;

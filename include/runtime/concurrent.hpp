@@ -3,6 +3,7 @@
 #include <vector>
 #include <memory>
 #include <thread>
+#include <atomic>
 #include "interpreter.hpp"
 
 class ThreadManager {
@@ -16,11 +17,11 @@ private:
     struct queue_node {
         std::shared_ptr<AST_Node> rootNode;
         std::vector<Interpreter::AnyValue> args;
-        std::atomic<std::shared_ptr<queue_node>> next;
+        
+        std::shared_ptr<queue_node> next;
     };
 
-    std::shared_ptr<queue_node> threadQueueHead; // queue of root nodes ready to be started as threads 
-    std::shared_ptr<queue_node> threadQueueTail;
+    std::atomic<std::shared_ptr<queue_node>> threadQueue; // queue of root nodes ready to be started as threads 
 
     std::vector<bool> doneFlags;
     std::vector<std::thread> threads;
