@@ -179,7 +179,8 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
     vector<AnyValue> funcArgs(args.begin()+1, args.end());
     auto funcStack = Utils::createMemTableFromArgs(nullptr, params, funcArgs);
 
-    // 
+    // queue thread to be ran
+    
 
     return NOVALUE;
 }
