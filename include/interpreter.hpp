@@ -5,6 +5,7 @@
 #include <string>
 #include <unordered_map>
 #include <functional>
+
 #include "utils/AST.hpp"
 
 #define SCRIBBLE_NUM_REP int32_t

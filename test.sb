@@ -1,25 +1,15 @@
 GameObject player
 
 :START: {
-    
+    repeat 5 {
+        :async("asyncFunc")
+    }
 }
 
 :UPDATE: {
-    player.x += $JOY_X * $DTIME * 5
-    player.y += -$JOY_Y * $DTIME * 5
-    player.draw()
-    if $BTN_ESC {
-        return
-    }
+    return
 }
 
-[coroutine]
-func co() {
-    while true {
-        if player.color_r > 250 {
-            player.color_r = 0
-        }
-        player.color_r += 1
-        :wait(0.01)
-    }
+func asyncFunc() {
+    :print("Ran")
 }

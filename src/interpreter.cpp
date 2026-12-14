@@ -56,7 +56,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
     switch(root->type) {
         case NODE_TYPE::PROGRAM: {
+            Concurrent::ThreadManager tmanager;
+            
             InitRuntime();
+            BuiltIn::assignThreadManager(&tmanager);
 
             for(auto& node : root.get()->children) {
                 // temporary array to keep track of global variables owned by the global variable space
@@ -71,6 +74,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
             if(UpdateFunction==nullptr) throwScribbleError(root, ":UPDATE: function", ERR_TYPE::MISSING_REQUIRED);
+            
+            // Start the thread manager
+            tmanager.start();
 
             // Run start function before anything else
             eval(StartFunction->children[0], make_shared<AnyValue>(), nullptr, newScopeWithParent(memTable));
@@ -121,6 +127,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             if(runningCoroutines.size() > 0) log("Stopping threads...");
             for(auto &t : runningCoroutines)
                 t.join();
+
+            // Stop threads
+            tmanager.stop();
 
             if(Graphics::windowOpen()) 
                 Graphics::close();

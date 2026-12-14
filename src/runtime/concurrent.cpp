@@ -1,46 +1,56 @@
+#include <atomic>
+
 #include "runtime/concurrent.hpp"
 #include "utils/helpers.hpp"
 #include "debug.hpp"
 
 using namespace std;
 
-ThreadManager::ThreadManager() : 
-    managerThreadRunning(false), 
-    threadQueue(nullptr) {}
-
-ThreadManager::~ThreadManager() {
-    if(managerThreadRunning)
-        managerThread.join();
+Concurrent::ThreadManager::ThreadManager() {
+    threadQueue = nullptr;
+    managerThreadRunning = false;
 }
 
-void ThreadManager::start() {
-    managerThread = thread(managerThreadFunc);
+Concurrent::ThreadManager::~ThreadManager() {
+    stop();
+}
+
+void Concurrent::ThreadManager::start() {
+    managerThread = thread([this]{ managerThreadFunc(); });
     managerThreadRunning = true;
 }
 
-void ThreadManager::QueueThread(shared_ptr<AST_Node> node, vector<Interpreter::AnyValue> &args) {
+void Concurrent::ThreadManager::stop() {
+    if(managerThreadRunning) {
+        managerThread.join();
+        for(auto &t : threads)
+            t.join();
+    }
+}
+
+void Concurrent::ThreadManager::QueueThread(shared_ptr<AST_Node> node, vector<Interpreter::AnyValue> &args) {
     std::shared_ptr<queue_node> next = make_shared<queue_node>();
     next->rootNode = node;
-    next->args = args;
+    next->args = make_shared<vector<Interpreter::AnyValue>>(args);
 
     do {
         next->next = threadQueue;
-    } while(!threadQueue.compare_exchange_weak(next->next, next));
+    } while(!atomic_compare_exchange_weak(&threadQueue, &next->next, next));
 }
 
-void ThreadManager::managerThreadFunc() {
+void Concurrent::ThreadManager::managerThreadFunc() {
     while(Interpreter::ThreadStopFlag != nullptr && *Interpreter::ThreadStopFlag) {
         // pop ALL queued jobs from the stack to avoid skipping jobs
-        while(threadQueue.load() != nullptr) {
+        while(atomic_load(&threadQueue) != nullptr) {
             // atomic pop from queue (lock free)
             shared_ptr<queue_node> next;
             do {
-                next = threadQueue.load();
-            } while(!threadQueue.compare_exchange_weak(next, next->next));
+                next = atomic_load(&threadQueue);
+            } while(!atomic_compare_exchange_weak(&threadQueue, &next, next->next));
 
             // extract information from popped item
             auto root = next->rootNode;
-            auto args = next->args;
+            auto args = *next->args;
 
             // prepare data to be used in the new thread
             size_t id = threads.size();

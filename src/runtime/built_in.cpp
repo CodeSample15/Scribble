@@ -23,6 +23,8 @@ AnyValue BI_fun_async(vector<AnyValue>);
 static chrono::steady_clock::time_point LastFrameTime;
 static bool RanFirstFrame = false;
 
+static Concurrent::ThreadManager* ThreadManagerPtr = nullptr;
+
 // helper prototypes
 void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyValue> &args);
 
@@ -49,6 +51,10 @@ void BuiltIn::init(SymbolTableValues &memory, PreMadeFunctions &funcs) {
     funcs.insert({LEN_FUNC_NAME, BI_fun_len});
     funcs.insert({WAIT_FUNC_NAME, BI_fun_wait});
     funcs.insert({ASYNC_FUNC_NAME, BI_fun_async});
+}
+
+void BuiltIn::assignThreadManager(Concurrent::ThreadManager* tmanager) {
+    ThreadManagerPtr = tmanager;
 }
 
 void BuiltIn::update(SymbolTableValues &memory) {
@@ -174,8 +180,11 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
     if(funcRoot == Functions.end())
         throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
 
+    auto funcArgs = vector<AnyValue>(args.begin()+1, args.end());
+
     // queue function to be ran on a separate thread
-    
+    if(ThreadManagerPtr != nullptr)
+        ThreadManagerPtr->QueueThread(funcRoot->second, funcArgs);
 
     return NOVALUE;
 }
