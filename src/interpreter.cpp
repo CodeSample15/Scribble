@@ -249,6 +249,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
         }
 
         case NODE_TYPE::VARIABLE_ASSIGN: {
+            // check to see if we're assigning a value to a read only variable
+            if(root->children[0]->type == NODE_TYPE::BUILT_IN_VAR_REFERENCE)
+                throwScribbleError(root->children[1], "Built in variables are read only", ERR_TYPE::BAD_ASSIGNMENT);
+
             // get reference to target variable
             AnyValue targetRef = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
             if(targetRef.dimension.size() != 1 || targetRef.dimension[0] != 1)
