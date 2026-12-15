@@ -1,4 +1,3 @@
-GameObject testObj
 num counter = 0
 bool threadsDone = false
 
@@ -20,7 +19,7 @@ func watchdog() {
     while counter < 4 {
         :wait(0.01)
     }
-    testObj.draw()
+
     :print("All threads finished")
     threadsDone = true
 }
