@@ -11,6 +11,10 @@ void logErr(std::string s) {
     cout << "ERROR: " << s << endl;
 }
 
+void logThread(std::string s) {
+    cout << "Thread " << this_thread::get_id() << ": " << s << endl;
+}
+
 void print_tokens(vector<Token> &tokens) {
     for(Token& tok : tokens) {
         cout << token_to_string(tok) << endl;

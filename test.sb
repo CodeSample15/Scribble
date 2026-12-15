@@ -1,10 +1,7 @@
 num counter = 0
 
 :START: {
-    repeat 5 # i {
-        :print("running: " + i)
-        :async("asyncFunc", i)
-    }
+    :async("asyncFunc", 0)
     :wait(1)
 }
 

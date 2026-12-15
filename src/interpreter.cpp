@@ -342,7 +342,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                                 GlobalValues[i].symbol_mutex->lock();
                                 ownedGlobalVariables->push_back(i);
                             }
-
+                            
                             // return value (at this point everything should be thread safe)
                             return GlobalValues[i].value;
                         }
@@ -516,13 +516,25 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
         }
 
         case NODE_TYPE::LOOP_WHILE: {
-            AnyValue v = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            auto ownedVariables = make_shared<vector<size_t>>();
+
+            // eval conditional and clear all locked global variables after
+            AnyValue v = eval(root->children[0], returnContext, ownedVariables, memTable);
+            for(auto &i : *ownedVariables) GlobalValues[i].symbol_mutex->unlock();
+            ownedVariables->clear();
+
             while(extractNumValue(v, root->children[0]) != 0) {
+                // evaluate body of the loop
                 eval(root->children[1], returnContext, ownedGlobalVariables, newScopeWithParent(memTable));
 
+                // check to see if return was called within the loop or if the main thread has stopped
                 if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
                 if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
-                v = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+
+                // eval conditional and clear all locked global variables after
+                v = eval(root->children[0], returnContext, ownedVariables, memTable);
+                for(auto &i : *ownedVariables) GlobalValues[i].symbol_mutex->unlock();
+                ownedVariables->clear();
             }
             break;
         }
