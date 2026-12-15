@@ -181,10 +181,15 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
         throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
 
     auto funcArgs = vector<AnyValue>(args.begin()+1, args.end());
+    auto params = Utils::getFuncParamsFromNode(funcRoot->second);
+
+    // create the mem table now so that values are pass by value immediately instead of when they're queued (avoids race conditions when values leave scope)
+    // this allows the function to get queued with all the values it needs instead of it fetching them once the thread gets started
+    auto memTable = Utils::createMemTableFromArgs(nullptr, params, funcArgs);
 
     // queue function to be ran on a separate thread
     if(ThreadManagerPtr != nullptr)
-        ThreadManagerPtr->QueueThread(funcRoot->second, funcArgs);
+        ThreadManagerPtr->QueueThread(funcRoot->second, memTable);
 
     return NOVALUE;
 }

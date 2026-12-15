@@ -29,10 +29,10 @@ void Concurrent::ThreadManager::stop() {
     }
 }
 
-void Concurrent::ThreadManager::QueueThread(shared_ptr<AST_Node> node, vector<Interpreter::AnyValue> &args) {
+void Concurrent::ThreadManager::QueueThread(shared_ptr<AST_Node> node, shared_ptr<Interpreter::SymbolTable> memTable) {
     std::shared_ptr<queue_node> next = make_shared<queue_node>();
     next->rootNode = node;
-    next->args = make_shared<vector<Interpreter::AnyValue>>(args);
+    next->memTable = memTable;
 
     do {
         next->next = threadQueue;
@@ -51,13 +51,11 @@ void Concurrent::ThreadManager::managerThreadFunc() {
 
             // extract information from popped item
             auto root = next->rootNode;
-            auto args = *next->args;
+            auto funcStack = next->memTable;
 
             // prepare data to be used in the new thread
             size_t id = threads.size();
             string funcName = root->children[0]->tok->lexeme;
-            auto params = Utils::getFuncParamsFromNode(root);
-            auto funcStack = Utils::createMemTableFromArgs(nullptr, params, args);
 
             // create the thread and the finish flag
             doneFlags.push_back(false);
