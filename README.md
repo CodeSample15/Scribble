@@ -38,13 +38,17 @@ There are countless ways to develop video games and graphical applications. Howe
     - [X] Add new error types to err.cpp
     - [ ] File imports
     - [X] Safe global variable access
-    - [ ] Concurrent methods (async, auto_coroutine)
+    - [X] Concurrent methods (async, auto_coroutine)
     - [X] Improve `repeat` loops to have built in counters (better for indexing)
     - [X] Short-circuit boolean expressions
     - [X] Nested error reporting for functions
     - [X] Add rule to interpreter where same name variables in the same scope are not allowed
 - [X] Graphics module
 - [X] Input module
+- [ ] Graphics module improvements
+    - [ ] Collision detection
+    - [ ] Sprites loaded from files
+- [ ] Sprites (aka "classes")
 
 ## Language Grammar
 ```EBNF
