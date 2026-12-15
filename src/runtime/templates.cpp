@@ -8,6 +8,11 @@ using namespace std;
 using namespace TemplateObjects;
 using namespace Interpreter;
 
+void ASSERT_MAIN_THREAD(string funcName) {
+    if(Interpreter::MainThreadID != nullptr && *Interpreter::MainThreadID != this_thread::get_id()) \
+        throw ScribbleErr{0, 0, "Function '" + funcName + "' can only be called from main thread", ERR_TYPE::ILLEGAL_CALL};
+}
+
 TemplateObjects::VariableWithProperties::~VariableWithProperties() {};
 
 TemplateObjects::GameObject::GameObject() {
@@ -98,8 +103,10 @@ TemplateObjects::GameObject::GameObject(GameObject* other) : GameObject() {
     }
 }
 
-AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<Interpreter::AnyValue> args) {
+AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue> args) {
     if(name == "draw") {
+        ASSERT_MAIN_THREAD("draw");
+        
         Graphics::drawObj(this);
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
     } else if(name == "setColor") {

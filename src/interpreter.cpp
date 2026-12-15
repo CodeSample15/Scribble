@@ -17,6 +17,7 @@ vector<SharedSymbol> Interpreter::GlobalValues;
 SymbolTableValues Interpreter::BuiltInVariables;
 
 shared_ptr<bool> Interpreter::ThreadStopFlag = nullptr;
+shared_ptr<thread::id> Interpreter::MainThreadID = nullptr;
 
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
 shared_ptr<AST_Node> Interpreter::UpdateFunction = nullptr;
@@ -78,7 +79,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             
             // Initialize global flag that tells threads that the main thread is active (needs to happen before tmanager is started)
             ThreadStopFlag = make_shared<bool>(false);
-            Utils::ContextManager autoStopCtx([]{ *ThreadStopFlag=true; });
+            MainThreadID = make_shared<thread::id>(this_thread::get_id());
+            Utils::ContextManager autoStopCtx([]{ 
+                *ThreadStopFlag=true;
+                MainThreadID = nullptr;
+             });
 
             // Start the thread manager
             tmanager.start();

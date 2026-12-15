@@ -49,8 +49,9 @@ namespace Interpreter {
     extern std::vector<SharedSymbol> GlobalValues;
     extern SymbolTableValues BuiltInVariables;
 
-    // Global flag that will stop all concurrent threads from running once the main Scribble thread is shut down
-    extern std::shared_ptr<bool> ThreadStopFlag;
+    // Multithreading context variables
+    extern std::shared_ptr<bool> ThreadStopFlag;            // Global flag that will stop all concurrent threads from running once the main Scribble thread is shut down
+    extern std::shared_ptr<std::thread::id> MainThreadID;   // ID of main thread (keep SFML from running in separate threads)
 
     extern std::shared_ptr<AST_Node> StartFunction;
     extern std::shared_ptr<AST_Node> UpdateFunction;
