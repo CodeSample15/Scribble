@@ -25,7 +25,7 @@ namespace Concurrent {
     private:
         std::shared_ptr<queue_node> threadQueue; // queue of root nodes ready to be started as threads 
 
-        std::vector<bool> doneFlags;
+        std::vector<std::shared_ptr<bool>> doneFlags;
         std::vector<std::thread> threads;
 
         bool managerThreadRunning;

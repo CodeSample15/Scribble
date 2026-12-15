@@ -54,12 +54,13 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             auto funcStack = next->memTable;
 
             // prepare data to be used in the new thread
-            size_t id = threads.size();
             string funcName = root->children[0]->tok->lexeme;
+            auto donePtr = make_shared<bool>(false);
+            
+            // keep track of the function's done flag so we can join the thread when it's done running
+            doneFlags.push_back(donePtr);
 
-            // create the thread and the finish flag
-            doneFlags.push_back(false);
-            threads.push_back(thread([this, id, root, funcStack, funcName] {
+            threads.push_back(thread([donePtr, root, funcStack, funcName] {
                 try {
                     auto returnCtx = make_shared<Interpreter::AnyValue>();
                     Interpreter::eval(root->children[root->children.size()-1], returnCtx, nullptr, funcStack);
@@ -67,13 +68,13 @@ void Concurrent::ThreadManager::managerThreadFunc() {
                     logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line) + ", " + to_string(e.col) + ")\nReason: " + e.msg);
                 }
 
-                doneFlags[id] = true;
+                *donePtr = true;
             }));
         }
 
         // check for finished threads and clean up after them
         for(size_t i=0; i<doneFlags.size(); i++) {
-            if(doneFlags[i]) {
+            if(*doneFlags[i].get()) {
                 threads[i].join();
 
                 doneFlags.erase(doneFlags.begin()+i);
