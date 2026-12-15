@@ -313,7 +313,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             string ident = root->tok->lexeme;
 
             for(auto& var : BuiltInVariables) {
-                if(var.first == ident) return var.second;
+                if(var.first == ident) {
+                    // acquire read lock to make a duplicate value of the built in variable
+                    shared_lock lk(BuiltIn::BuiltInVarMut);
+                    return AnyValue{var.second.dimension, Utils::duplicateValue(var.second.type, var.second.value), var.second.type};
+                }
             }
 
             throwScribbleError(root, "Built in variable '" + ident + "' does not exist.", ERR_TYPE::INVALID_SYMBOL);

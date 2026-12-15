@@ -13,6 +13,8 @@
 using namespace std;
 using namespace Interpreter;
 
+shared_mutex BuiltIn::BuiltInVarMut;
+
 // built in functions prototypes
 AnyValue BI_fun_print(vector<AnyValue>);
 AnyValue BI_fun_shape(vector<AnyValue>);
@@ -59,6 +61,9 @@ void BuiltIn::assignThreadManager(Concurrent::ThreadManager* tmanager) {
 
 void BuiltIn::update(SymbolTableValues &memory) {
     sf::Vector2i mouseLocalPosition = Graphics::getMouseWindowLoc();
+
+    // acquire coarse grained unique lock on all of the built in variables for thread safety (updates happen atomically)
+    unique_lock lk(BuiltIn::BuiltInVarMut);
 
     for(auto &p : memory) {
         if (p.first == "JOY_X") {
