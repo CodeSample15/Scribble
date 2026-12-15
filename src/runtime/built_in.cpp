@@ -1,23 +1,31 @@
+#include <thread>
 #include <memory>
 #include <chrono>
 
 #include "runtime/built_in.hpp"
 #include "runtime/graphics.hpp"
+#include "utils/helpers.hpp"
 #include "err.hpp"
 #include "debug.hpp"
 
+#define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
+
 using namespace std;
 using namespace Interpreter;
+
+shared_mutex BuiltIn::BuiltInVarMut;
 
 // built in functions prototypes
 AnyValue BI_fun_print(vector<AnyValue>);
 AnyValue BI_fun_shape(vector<AnyValue>);
 AnyValue BI_fun_len(vector<AnyValue>);
-
-AnyValue noValue();
+AnyValue BI_fun_wait(vector<AnyValue>);
+AnyValue BI_fun_async(vector<AnyValue>);
 
 static chrono::steady_clock::time_point LastFrameTime;
 static bool RanFirstFrame = false;
+
+static Concurrent::ThreadManager* ThreadManagerPtr = nullptr;
 
 // helper prototypes
 void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyValue> &args);
@@ -43,10 +51,19 @@ void BuiltIn::init(SymbolTableValues &memory, PreMadeFunctions &funcs) {
     funcs.insert({PRINT_FUNC_NAME, BI_fun_print});
     funcs.insert({SHAPE_FUNC_NAME, BI_fun_shape});
     funcs.insert({LEN_FUNC_NAME, BI_fun_len});
+    funcs.insert({WAIT_FUNC_NAME, BI_fun_wait});
+    funcs.insert({ASYNC_FUNC_NAME, BI_fun_async});
+}
+
+void BuiltIn::assignThreadManager(Concurrent::ThreadManager* tmanager) {
+    ThreadManagerPtr = tmanager;
 }
 
 void BuiltIn::update(SymbolTableValues &memory) {
     sf::Vector2i mouseLocalPosition = Graphics::getMouseWindowLoc();
+
+    // acquire coarse grained unique lock on all of the built in variables for thread safety (updates happen atomically)
+    unique_lock lk(BuiltIn::BuiltInVarMut);
 
     for(auto &p : memory) {
         if (p.first == "JOY_X") {
@@ -94,14 +111,16 @@ void BuiltIn::update(SymbolTableValues &memory) {
 // define built in functions
 AnyValue BI_fun_print(vector<AnyValue> args) {
     assert_arg_types(PRINT_FUNC_NAME, {EVAL_RES_TYPE::String}, args);
+    if(args[0].dimension.size() == 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
+        throw ScribbleErr{0,0, "Function got argument with dimension != {1}", ERR_TYPE::INVALID_FUN_CALL};
     log(*(string*)args[0].value.get());
-    return noValue();
+    return NOVALUE;
 }
 
 AnyValue BI_fun_shape(vector<AnyValue> args) {
     assert_arg_types(LEN_FUNC_NAME, {EVAL_RES_TYPE::None}, args); // None type expected because arg can be of any type
     if(args[0].dimension.size() == 0)
-        throw ScribbleErr{0,0, "Function got invalid parameter", ERR_TYPE::INVALID_FUN_CALL};
+        throw ScribbleErr{0,0, "Function got invalid argument", ERR_TYPE::INVALID_FUN_CALL};
 
     shared_ptr<vector<AnyValue>> res = make_shared<vector<AnyValue>>();
     for(int i : args[0].dimension) {
@@ -122,7 +141,7 @@ AnyValue BI_fun_shape(vector<AnyValue> args) {
 AnyValue BI_fun_len(vector<AnyValue> args) {
     assert_arg_types(LEN_FUNC_NAME, {EVAL_RES_TYPE::None}, args); // None type expected because arg can be of any type
     if(args[0].dimension.size() == 0)
-        throw ScribbleErr{0,0, "Function got invalid parameter", ERR_TYPE::INVALID_FUN_CALL};
+        throw ScribbleErr{0,0, "Function got invalid argument", ERR_TYPE::INVALID_FUN_CALL};
 
     SCRIBBLE_NUM_REP res = args[0].dimension[0];
 
@@ -132,6 +151,54 @@ AnyValue BI_fun_len(vector<AnyValue> args) {
         EVAL_RES_TYPE::Num
     };
 }
+
+AnyValue BI_fun_wait(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+    if(args[0].dimension.size() == 0 || args[0].dimension.size() > 1 || args[0].dimension[0] != 1)
+        throw ScribbleErr{0,0, "Function got argument with dimension != {1}", ERR_TYPE::INVALID_FUN_CALL};
+
+    SCRIBBLE_FLOAT_REP sleepTime = 0;
+    if(args[0].type == EVAL_RES_TYPE::Num)
+        sleepTime = *(SCRIBBLE_NUM_REP*)args[0].value.get();
+    else if(args[0].type == EVAL_RES_TYPE::Float)
+        sleepTime = *(SCRIBBLE_FLOAT_REP*)args[0].value.get();
+    else
+        throw ScribbleErr{0,0, "Function expected argument type <Num> or <Float>", ERR_TYPE::INVALID_FUN_CALL};
+    
+    this_thread::sleep_for(chrono::milliseconds(size_t(1000*sleepTime)));
+
+    return NOVALUE;
+}
+
+AnyValue BI_fun_async(vector<AnyValue> args) {
+    if(args.size()<1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected at least 1", ERR_TYPE::INVALID_FUN_CALL};
+    if(args[0].type != EVAL_RES_TYPE::String)
+        throw ScribbleErr{0,0, "Function expected arguments types <String>, <Any>, ...", ERR_TYPE::INVALID_FUN_CALL};
+
+    // extract the name of the function to run asynchronously
+    string funcName = *(string*)args[0].value.get();
+
+    // search for the function in the current execution environment
+    auto funcRoot = Functions.find(funcName);
+    if(funcRoot == Functions.end())
+        throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
+
+    auto funcArgs = vector<AnyValue>(args.begin()+1, args.end());
+    auto params = Utils::getFuncParamsFromNode(funcRoot->second);
+
+    // create the mem table now so that values are pass by value immediately instead of when they're queued (avoids race conditions when values leave scope)
+    // this allows the function to get queued with all the values it needs instead of it fetching them once the thread gets started
+    auto memTable = Utils::createMemTableFromArgs(funcRoot->second, params, funcArgs);
+
+    // queue function to be ran on a separate thread
+    if(ThreadManagerPtr != nullptr)
+        ThreadManagerPtr->QueueThread(funcRoot->second, memTable);
+
+    return NOVALUE;
+}
+
 
 // define helper functions
 void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyValue> &args) {
@@ -155,12 +222,4 @@ void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyVal
             throw ScribbleErr{0,0, "Invalid call to '" + funName + "': Expected arguments of types <" + expectedTypes + ">", ERR_TYPE::INVALID_FUN_CALL};
         }
     }
-}
-
-AnyValue noValue() {
-    AnyValue t;
-    t.dimension = {};
-    t.value = nullptr;
-    t.type = EVAL_RES_TYPE::None;
-    return t;
 }

@@ -1,5 +1,6 @@
 #include <cmath>
 #include <algorithm>
+#include <thread>
 
 #include "interpreter.hpp"
 #include "runtime/built_in.hpp"
@@ -13,7 +14,10 @@ using namespace Utils;
 using namespace std;
 
 vector<SharedSymbol> Interpreter::GlobalValues;
-SymbolTableValues Interpreter::BuiltInVariables; 
+SymbolTableValues Interpreter::BuiltInVariables;
+
+shared_ptr<bool> Interpreter::ThreadStopFlag = nullptr;
+shared_ptr<thread::id> Interpreter::MainThreadID = nullptr;
 
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
 shared_ptr<AST_Node> Interpreter::UpdateFunction = nullptr;
@@ -21,9 +25,11 @@ unordered_map<string, shared_ptr<AST_Node>> Interpreter::Functions;
 PreMadeFunctions Interpreter::BuiltInFunctions;
 unordered_map<string, EVAL_RES_TYPE> Interpreter::ValidDTypes;
 
+// functions that have been labeled as coroutines and will start running on their on in a separate thread
+static vector<shared_ptr<AST_Node>> CoroutineFunctions;
+
 // Helper functions
 shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent);
-EVAL_RES_TYPE dtypeFromIdent(shared_ptr<AST_Node> node);
 
 void Interpreter::InitRuntime() {
     StartFunction = nullptr;
@@ -35,6 +41,7 @@ void Interpreter::InitRuntime() {
     ValidDTypes = {
         {"num", EVAL_RES_TYPE::Num},
         {"float", EVAL_RES_TYPE::Float},
+        {"bool", EVAL_RES_TYPE::Bool},
         {"string", EVAL_RES_TYPE::String},
         {"GameObject", EVAL_RES_TYPE::GameObject},
     };
@@ -43,12 +50,18 @@ void Interpreter::InitRuntime() {
 }
 
 AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable) {
+    if(ThreadStopFlag != nullptr && *ThreadStopFlag) 
+        return AnyValue{{}, nullptr, EVAL_RES_TYPE::RETURN};
+
     if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) 
         return *returnContext;
 
     switch(root->type) {
         case NODE_TYPE::PROGRAM: {
+            Concurrent::ThreadManager tmanager;
+
             InitRuntime();
+            BuiltIn::assignThreadManager(&tmanager);
 
             for(auto& node : root.get()->children) {
                 // temporary array to keep track of global variables owned by the global variable space
@@ -63,12 +76,44 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
             if(UpdateFunction==nullptr) throwScribbleError(root, ":UPDATE: function", ERR_TYPE::MISSING_REQUIRED);
+            
+            // Initialize global flag that tells threads that the main thread is active (needs to happen before tmanager is started)
+            ThreadStopFlag = make_shared<bool>(false);
+            MainThreadID = make_shared<thread::id>(this_thread::get_id());
+            Utils::ContextManager autoStopCtx([]{ 
+                *ThreadStopFlag=true;
+                MainThreadID = nullptr;
+             });
+
+            // Start the thread manager
+            tmanager.start();
+
+            // Run start function before anything else
+            eval(StartFunction->children[0], make_shared<AnyValue>(), nullptr, newScopeWithParent(memTable));
+
+            // Start coroutines, if any
+            vector<thread> runningCoroutines;
+            for(auto &cr : CoroutineFunctions) {
+                // make the return context and mem table for the coroutine
+                auto routineName = cr->children[1]->tok->lexeme; // function will always have at least one modifier (coroutine), so identifier will be at position 1
+                auto routineReturnCtx = make_shared<AnyValue>();
+                auto routineMemTable = newScopeWithParent(memTable);
+                runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable] {
+                    // run the body node in the function declaration
+                    try {
+                        eval(cr->children[cr->children.size()-1], routineReturnCtx, nullptr, routineMemTable);
+                    } catch(ScribbleErr &e) {
+                        logErr("Coroutine '" + routineName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
+                        string emptySrc = "";
+                        PrintSErrMessage(e, emptySrc);
+                    }
+                }));
+            }
 
             // Init graphical window (SFML)
             Graphics::init();
 
-            // Run start function
-            eval(StartFunction->children[0], make_shared<AnyValue>(), nullptr, newScopeWithParent(memTable));
+            shared_ptr<ScribbleErr> err = nullptr;
 
             // Run main loop
             auto updateFunctionReturnCtx = make_shared<AnyValue>();
@@ -76,15 +121,32 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             while (updateFunctionReturnCtx->type == EVAL_RES_TYPE::None && Graphics::windowOpen()) {
                 Graphics::clearScreen();
 
-                eval(UpdateFunction->children[0], updateFunctionReturnCtx, nullptr, newScopeWithParent(memTable));
+                try {
+                    eval(UpdateFunction->children[0], updateFunctionReturnCtx, nullptr, newScopeWithParent(memTable));
+                } catch(ScribbleErr &e) {
+                    err = make_shared<ScribbleErr>(e);
+                    break;
+                }
 
                 Graphics::pollWindow();
                 BuiltIn::update(BuiltInVariables);
                 Graphics::renderScreen();
             }
 
+            // Stop coroutines
+            *ThreadStopFlag = true;
+            if(runningCoroutines.size() > 0) log("Stopping coroutines...");
+            for(auto &t : runningCoroutines)
+                t.join();
+
+            // Stop threads
+            tmanager.stop();
+
             if(Graphics::windowOpen()) 
                 Graphics::close();
+
+            // Only throw errors AFTER cleanup
+            if(err) throw *err;
             break;
         }
 
@@ -187,6 +249,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
         }
 
         case NODE_TYPE::VARIABLE_ASSIGN: {
+            // check to see if we're assigning a value to a read only variable
+            if(root->children[0]->type == NODE_TYPE::BUILT_IN_VAR_REFERENCE)
+                throwScribbleError(root->children[1], "Built in variables are read only", ERR_TYPE::BAD_ASSIGNMENT);
+
             // get reference to target variable
             AnyValue targetRef = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
             if(targetRef.dimension.size() != 1 || targetRef.dimension[0] != 1)
@@ -247,7 +313,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             string ident = root->tok->lexeme;
 
             for(auto& var : BuiltInVariables) {
-                if(var.first == ident) return var.second;
+                if(var.first == ident) {
+                    // acquire read lock to make a duplicate value of the built in variable
+                    shared_lock lk(BuiltIn::BuiltInVarMut);
+                    return AnyValue{var.second.dimension, Utils::duplicateValue(var.second.type, var.second.value), var.second.type};
+                }
             }
 
             throwScribbleError(root, "Built in variable '" + ident + "' does not exist.", ERR_TYPE::INVALID_SYMBOL);
@@ -288,7 +358,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                                 GlobalValues[i].symbol_mutex->lock();
                                 ownedGlobalVariables->push_back(i);
                             }
-
+                            
                             // return value (at this point everything should be thread safe)
                             return GlobalValues[i].value;
                         }
@@ -456,29 +526,53 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     *counterVar += 1;
 
                 if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
+                if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
             }
             break;
         }
 
         case NODE_TYPE::LOOP_WHILE: {
-            AnyValue v = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            auto ownedVariables = make_shared<vector<size_t>>();
+
+            // eval conditional and clear all locked global variables after
+            AnyValue v = eval(root->children[0], returnContext, ownedVariables, memTable);
+            for(auto &i : *ownedVariables) GlobalValues[i].symbol_mutex->unlock();
+            ownedVariables->clear();
+
             while(extractNumValue(v, root->children[0]) != 0) {
+                // evaluate body of the loop
                 eval(root->children[1], returnContext, ownedGlobalVariables, newScopeWithParent(memTable));
 
+                // check to see if return was called within the loop or if the main thread has stopped
                 if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
-                v = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+                if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
+
+                // eval conditional and clear all locked global variables after
+                v = eval(root->children[0], returnContext, ownedVariables, memTable);
+                for(auto &i : *ownedVariables) GlobalValues[i].symbol_mutex->unlock();
+                ownedVariables->clear();
             }
             break;
         }
 
         case NODE_TYPE::FUNCTION_DEF: {
-            string ident = root->children[0]->type == NODE_TYPE::IDENT ?
-                            root->children[0]->tok->lexeme : root->children[1]->tok->lexeme;
+            vector<string> modifiers;
+            size_t identIndex = 0;
+            if(root->children[0]->type == NODE_TYPE::FUNCTION_MODIFIER) {
+                identIndex = 1;
+                for(auto &mod : root->children[0]->children)
+                    modifiers.push_back(mod->tok->lexeme);
+            }
+
+            string ident = root->children[identIndex]->tok->lexeme;
 
             if(Functions.find(ident) != Functions.end())
                 throwScribbleError(root->children[0], "Function name already exists", ERR_TYPE::BAD_NAME);
 
-            Functions.insert({ident, root});
+            if(find(modifiers.begin(), modifiers.end(), COROUTINE_MODIFIER) != modifiers.end())
+                CoroutineFunctions.push_back(root);
+            else
+                Functions.insert({ident, root});
             break;
         }
 
@@ -500,59 +594,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             }
 
             // get parameter names and types
-            vector<pair<EVAL_RES_TYPE, string>> params;
-            for(auto &child : funPtr->children) {
-                if(child->type == NODE_TYPE::PARAMETERS) {
-                    for(size_t i=0; i<child->children.size()-1; i+=2) {
-                        EVAL_RES_TYPE type = dtypeFromIdent(child->children[i]);
-                        string name = child->children[i+1]->tok->lexeme;
-                        params.push_back({type, name});
-                    }
-
-                    break;
-                }
-            }
+            auto params = getFuncParamsFromNode(funPtr);
 
             // create stack / scope
-            auto funMemTable = make_shared<SymbolTable>();
-            funMemTable->parent = nullptr;
-
-            // check if args match params
-            if(args.size() == params.size()) {
-                for(size_t i=0; i<args.size(); i++) {
-                    string name = params[i].second;
-
-                    if(isPrimitive(params[i].first) && isPrimitive(args[i].type)) {
-                        // convert the passed argument to a numerical value and then recast to target parameter type
-                        double rawArg = extractNumValue(args[i], root);
-
-                        // reassign type and automatically cast
-                        args[i].type = params[i].first;
-                        castAndAssign(args[i], rawArg);
-
-                        funMemTable->values.push_back({
-                            name,
-                            args[i]
-                        });
-                    }
-                    else if(!isPrimitive(params[i].first) && !isPrimitive(args[i].type)) {
-                        if(params[i].first == args[i].type) {
-                            // pass by reference
-                            funMemTable->values.push_back({
-                                name, 
-                                args[i]
-                            });
-                        } else {
-                            throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
-                        }
-                    }
-                    else {
-                        throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
-                    }
-                }
-            } else {
-                throwScribbleError(root->children[0], "Invalid number of arguments. Expected: " + to_string(params.size()) + ", got: " + to_string(args.size()), ERR_TYPE::INVALID_FUN_CALL);  
-            }
+            auto funMemTable = createMemTableFromArgs(root, params, args);
 
             // evaluate function call
             auto funcReturnCtx = make_shared<AnyValue>();
@@ -836,7 +881,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             log("Unexpected AST node reached: " + AST_node_type_to_string(root->type));
     }
 
-    return AnyValue{};
+    return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
 }
 
 // Helper functions -----------------------------------------------------------------------------
@@ -845,16 +890,4 @@ shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent) {
     auto child = make_shared<SymbolTable>();
     child->parent = parent;
     return child;
-}
-
-EVAL_RES_TYPE dtypeFromIdent(shared_ptr<AST_Node> node) {
-    if(node == nullptr || node->type != NODE_TYPE::VAR_TYPE)
-        throwScribbleError(node, "Variable type", ERR_TYPE::EXPECTED);
-
-    auto it = ValidDTypes.find(node->tok->lexeme);
-
-    if(it == ValidDTypes.end()) 
-        throwScribbleError(node, "Data type not recognized", ERR_TYPE::UNKNOWN_DTYPE);
-
-    return it->second;
 }

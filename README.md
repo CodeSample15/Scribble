@@ -165,28 +165,29 @@ Derived from C, but stripped down a lot
 <!--> Using Rust as the language type because it has the closest syntax highlighting <-->
 ```rust
 use my_library as lib
-use folder/fancy_graphics as graph
+use folder.fancy_graphics as graph
 
 num count = 0;
-num lives = 5       // optional semicolons
-OBJECT[5, 4] grid;  // arrays are fixed-size C# style dynamically allocated arrays
+num lives = 5           // optional semicolons
+GameObject[5, 4] grid;  // arrays are fixed-size C# style dynamically allocated arrays
 
+// :START: runs before anything else, even coroutines
 :START: {
     lives += 1
 }
 
 :UPDATE: {
     if count > 4 {
-        count = 0
-        lives--
+        count = 0; lives--
     }
 }
 
-[thread]
-fun coroutine() {
-    // can run parallel to main program
-    while(true) {
+// routine that starts automatically and runs parallel to the main program
+[coroutine]
+func counterCoroutine() {
+    while (true) {
         count++
+        :wait(0.1) // built in function for waiting (0.1 seconds)
     }
 }
 ```

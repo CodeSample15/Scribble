@@ -1,17 +1,31 @@
-GameObject player
+num counter = 0
+bool threadsDone = false
 
 :START: {
-    player.width = 50
-    player.height = 50
-    player.color_r = 0
+    repeat 5 # i {
+        :async("asyncFunc", i)
+    }
 }
 
 :UPDATE: {
-    player.x += $JOY_X * $DTIME * 5
-    player.y += -$JOY_Y * $DTIME * 5
-    player.draw()
-
-    if $BTN_ESC {
+    if threadsDone {
         return
     }
+}
+
+[coroutine]
+func watchdog() {
+    :print("Auto started")
+    while counter < 4 {
+        :wait(0.01)
+    }
+
+    :print("All threads finished")
+    threadsDone = true
+}
+
+func asyncFunc(num test) {
+    :print("Ran: " + test)
+    :wait(test)
+    counter += 1
 }
