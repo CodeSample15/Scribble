@@ -67,11 +67,11 @@ namespace Interpreter {
             - root: The node to start a tree-walk evaluation from
 
             - returnContext: A pointer to a shared resource between each recursive call. If a function returns, 
-            it will set the value pointed to by returnContex to the return value. All other recursive calls will see this change
+            it will set the value pointed to by returnContext to the return value. All other recursive calls will see this change
             and stop evaluating. 
 
             - ownedGlobalVariables: a vector that keeps track of each owned global variables by this call to eval. This prevents
-            deadlock when attempting to access multiple global variables since the same lock won't be aquired twice.
+            deadlock when attempting to access multiple global variables since the same lock won't be acquired twice.
 
             - memTable: a pointer to the function call's memory table.
 
