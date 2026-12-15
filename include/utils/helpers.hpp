@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "interpreter.hpp"
 #include "err.hpp"
 
@@ -22,4 +24,18 @@ namespace Utils {
     Interpreter::EVAL_RES_TYPE dtypeFromIdent(std::shared_ptr<AST_Node> node);
 
     void throwScribbleError(std::shared_ptr<AST_Node> node, std::string message, ERR_TYPE type, std::shared_ptr<ScribbleErr> parent=nullptr);
+
+    // Helper classes
+    class ContextManager {
+    public:
+        ContextManager(std::function<void()> onDestroy) {
+            this->onDestroy = onDestroy;
+        }
+
+        ~ContextManager() {
+            onDestroy();
+        }
+    private:
+        std::function<void()> onDestroy;
+    };
 }

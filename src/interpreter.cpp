@@ -77,6 +77,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             
             // Initialize global flag that tells threads that the main thread is active (needs to happen before tmanager is started)
             ThreadStopFlag = make_shared<bool>(false);
+            Utils::ContextManager autoStopCtx([]{ *ThreadStopFlag=true; });
 
             // Start the thread manager
             tmanager.start();
