@@ -25,6 +25,7 @@ void Concurrent::ThreadManager::stop() {
         managerThread.join();
         for(auto &t : threads)
             t.join();
+        managerThreadRunning = false;
     }
 }
 
@@ -39,7 +40,7 @@ void Concurrent::ThreadManager::QueueThread(shared_ptr<AST_Node> node, vector<In
 }
 
 void Concurrent::ThreadManager::managerThreadFunc() {
-    while(Interpreter::ThreadStopFlag != nullptr && *Interpreter::ThreadStopFlag) {
+    while(Interpreter::ThreadStopFlag != nullptr && !*Interpreter::ThreadStopFlag) {
         // pop ALL queued jobs from the stack to avoid skipping jobs
         while(atomic_load(&threadQueue) != nullptr) {
             // atomic pop from queue (lock free)

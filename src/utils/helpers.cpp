@@ -229,8 +229,9 @@ std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> Utils::getFuncPa
     for(auto &child : node->children) {
         if(child->type == NODE_TYPE::PARAMETERS) {
             for(size_t i=0; i<child->children.size()-1; i+=2) {
-                EVAL_RES_TYPE type = dtypeFromIdent(node->children[i]);
+                EVAL_RES_TYPE type = dtypeFromIdent(child->children[i]);
                 string name = child->children[i+1]->tok->lexeme;
+                
                 params.push_back({type, name});
             }
 

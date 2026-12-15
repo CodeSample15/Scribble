@@ -1,15 +1,15 @@
-GameObject player
-
 :START: {
-    repeat 5 {
-        :async("asyncFunc")
+    repeat 5 # i {
+        :print("running: " + i)
+        :async("asyncFunc", i)
     }
+    :wait(1)
 }
 
 :UPDATE: {
     return
 }
 
-func asyncFunc() {
-    :print("Ran")
+func asyncFunc(num test) {
+    :print("Ran: " + test)
 }

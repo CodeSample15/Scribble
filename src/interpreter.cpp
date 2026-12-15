@@ -57,7 +57,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
     switch(root->type) {
         case NODE_TYPE::PROGRAM: {
             Concurrent::ThreadManager tmanager;
-            
+
             InitRuntime();
             BuiltIn::assignThreadManager(&tmanager);
 
@@ -75,6 +75,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
             if(UpdateFunction==nullptr) throwScribbleError(root, ":UPDATE: function", ERR_TYPE::MISSING_REQUIRED);
             
+            // Initialize global flag that tells threads that the main thread is active (needs to happen before tmanager is started)
+            ThreadStopFlag = make_shared<bool>(false);
+
             // Start the thread manager
             tmanager.start();
 
@@ -83,7 +86,6 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // Start coroutines, if any
             vector<thread> runningCoroutines;
-            ThreadStopFlag = make_shared<bool>(false);
             for(auto &cr : CoroutineFunctions) {
                 // make the return context and mem table for the coroutine
                 auto routineName = cr->children[cr->children.size()-2]->tok->lexeme;
