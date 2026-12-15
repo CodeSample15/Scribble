@@ -40,6 +40,7 @@ void Interpreter::InitRuntime() {
     ValidDTypes = {
         {"num", EVAL_RES_TYPE::Num},
         {"float", EVAL_RES_TYPE::Float},
+        {"bool", EVAL_RES_TYPE::Bool},
         {"string", EVAL_RES_TYPE::String},
         {"GameObject", EVAL_RES_TYPE::GameObject},
     };

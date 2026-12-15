@@ -1,22 +1,27 @@
 num counter = 0
+bool threadsDone = false
 
 :START: {
-    :async("asyncFunc", 0)
-    :wait(1)
+    repeat 5 # i {
+        :async("asyncFunc", i)
+    }
 }
 
 :UPDATE: {
-    return
+    if threadsDone {
+        return
+    }
 }
 
 [coroutine]
-func routine() {
+func watchdog() {
     :print("Auto started")
     while counter < 4 {
-        :print(""+counter)
+        :wait(0.01)
     }
 
     :print("All threads finished")
+    threadsDone = true
 }
 
 func asyncFunc(num test) {
