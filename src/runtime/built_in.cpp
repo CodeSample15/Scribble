@@ -185,7 +185,7 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
 
     // create the mem table now so that values are pass by value immediately instead of when they're queued (avoids race conditions when values leave scope)
     // this allows the function to get queued with all the values it needs instead of it fetching them once the thread gets started
-    auto memTable = Utils::createMemTableFromArgs(nullptr, params, funcArgs);
+    auto memTable = Utils::createMemTableFromArgs(funcRoot->second, params, funcArgs);
 
     // queue function to be ran on a separate thread
     if(ThreadManagerPtr != nullptr)
