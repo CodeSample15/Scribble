@@ -103,7 +103,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     try {
                         eval(cr->children[cr->children.size()-1], routineReturnCtx, nullptr, routineMemTable);
                     } catch(ScribbleErr &e) {
-                        logErr("Coroutine '" + routineName + "' failed at [line, col] = (" + to_string(e.line) + ", " + to_string(e.col) + ")\nReason: ");
+                        logErr("Coroutine '" + routineName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
                         string emptySrc = "";
                         PrintSErrMessage(e, emptySrc);
                     }
