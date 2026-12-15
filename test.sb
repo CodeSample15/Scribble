@@ -15,7 +15,9 @@ num counter = 0
 [coroutine]
 func routine() {
     :print("Auto started")
-    while counter < 4 {}
+    while counter < 4 {
+        :print(""+counter)
+    }
 
     :print("All threads finished")
 }
