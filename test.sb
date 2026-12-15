@@ -1,3 +1,5 @@
+num counter = 0
+
 :START: {
     repeat 5 # i {
         :print("running: " + i)
@@ -10,6 +12,16 @@
     return
 }
 
+[coroutine]
+func routine() {
+    :print("Auto started")
+    while counter < 4 {}
+
+    :print("All threads finished")
+}
+
 func asyncFunc(num test) {
     :print("Ran: " + test)
+    :wait(test)
+    counter += 1
 }

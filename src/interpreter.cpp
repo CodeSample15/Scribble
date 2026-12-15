@@ -89,7 +89,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             vector<thread> runningCoroutines;
             for(auto &cr : CoroutineFunctions) {
                 // make the return context and mem table for the coroutine
-                auto routineName = cr->children[cr->children.size()-2]->tok->lexeme;
+                auto routineName = cr->children[1]->tok->lexeme; // function will always have at least one modifier (coroutine), so identifier will be at position 1
                 auto routineReturnCtx = make_shared<AnyValue>();
                 auto routineMemTable = newScopeWithParent(memTable);
                 runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable] {
