@@ -127,7 +127,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // Stop coroutines
             *ThreadStopFlag = true;
-            if(runningCoroutines.size() > 0) log("Stopping threads...");
+            if(runningCoroutines.size() > 0) log("Stopping coroutines...");
             for(auto &t : runningCoroutines)
                 t.join();
 

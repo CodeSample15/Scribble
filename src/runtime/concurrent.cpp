@@ -23,6 +23,8 @@ void Concurrent::ThreadManager::start() {
 void Concurrent::ThreadManager::stop() {
     if(managerThreadRunning) {
         managerThread.join();
+
+        if(threads.size() > 0) log("[ThreadManager] Stopping threads...");
         for(auto &t : threads)
             t.join();
         managerThreadRunning = false;
