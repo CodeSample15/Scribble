@@ -52,7 +52,7 @@ There are countless ways to develop video games and graphical applications. Howe
 
 ## Language Grammar
 ```EBNF
-program = {import_statement} , {core_function | function_def | variable_def}
+program = {import_statement} , {core_function | function_def | variable_def | sprite_def}
 
 import_statement    = 'use' , chained_identifier , 'as' , chained_identifier
 
@@ -121,6 +121,10 @@ while_loop          = 'while' , expression , '{' , body , '}'
 repeat_loop         = 'repeat' , expression , ['#' , identifier] , '{' , body , '}'
 
 chained_identifier  = {(function_call | identifier) , [arr_index] , '.'} , (function_call | identifier) , [arr_index]
+
+# sprites
+
+sprite_def          = 'sprite' , identifier , '{' , { variable_def | function_def } '}'
 
 # mathematical and boolean expressions
 expression          = exp_orl
