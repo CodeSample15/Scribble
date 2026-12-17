@@ -48,11 +48,11 @@ There are countless ways to develop video games and graphical applications. Howe
 - [ ] Graphics module improvements
     - [ ] Collision detection
     - [ ] Sprites loaded from files
-- [ ] Sprites (aka "classes")
+- [ ] Prefabs (aka "classes")
 
 ## Language Grammar
 ```EBNF
-program = {import_statement} , {core_function | function_def | variable_def | sprite_def}
+program = {import_statement} , {core_function | function_def | variable_def | prefab_def}
 
 import_statement    = 'use' , chained_identifier , 'as' , chained_identifier
 
@@ -122,9 +122,9 @@ repeat_loop         = 'repeat' , expression , ['#' , identifier] , '{' , body , 
 
 chained_identifier  = {(function_call | identifier) , [arr_index] , '.'} , (function_call | identifier) , [arr_index]
 
-# sprites
+# prefabs
 
-sprite_def          = 'sprite' , identifier , '{' , { variable_def | function_def } '}'
+prefab_def          = 'prefab' , identifier , '{' , { variable_def | function_def } '}'
 
 # mathematical and boolean expressions
 expression          = exp_orl
