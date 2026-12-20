@@ -7,6 +7,8 @@
 using namespace std;
 using namespace Interpreter;
 
+unordered_map<string, pair<SymbolTableValues, UserDefinedFuncMap>> TemplateObjects::Prefab::definedPrefabs;
+
 TemplateObjects::Prefab::Prefab(string objName) {
     type = "UNDEFINED"; // default type if the variable is not assigned. SHOULD NOT create issues because the Scribble interpreter should catch the incorrect prefab name before constructing this
 
@@ -53,4 +55,23 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
 
     // execute the function
     return eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, nullptr, funMemTable);
+}
+
+AnyValue TemplateObjects::Prefab::GetValue(string name) {
+    for(auto &[searchName, var] : variables) {
+        if(searchName == name)
+            return var;
+    }
+
+    throw ScribbleErr{0,0,"Variable '" + name + "' not found.", ERR_TYPE::BAD_NAME};
+    return NOVALUE;
+}
+
+void TemplateObjects::Prefab::registerNewPrefab(string name, SymbolTableValues variables, UserDefinedFuncMap functions) {
+    // TODO: this method isn't going to work when we have file imports
+    if(ValidDTypes.find(name)!=ValidDTypes.end())
+        throw ScribbleErr{0,0,"Prefab '" + name + "' is already defined",ERR_TYPE::BAD_NAME};
+
+    definedPrefabs.insert({name, {variables, functions}});
+    Interpreter::ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});
 }

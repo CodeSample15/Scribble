@@ -28,6 +28,7 @@ namespace Interpreter {
         Bool,
         String,
         GameObject,
+        Prefab,
         RETURN, // for returning from a function without a value. TODO: change this logic this is confusing af to read
     };
 
