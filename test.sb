@@ -1,31 +1,14 @@
-num counter = 0
-bool threadsDone = false
-
 :START: {
-    repeat 5 # i {
-        :async("asyncFunc", i)
-    }
+
 }
 
 :UPDATE: {
-    if threadsDone {
-        return
-    }
+    return
 }
 
-[coroutine]
-func watchdog() {
-    :print("Auto started")
-    while counter < 4 {
-        :wait(0.01)
+prefab test {
+    float f=1;
+    func foo() {
+
     }
-
-    :print("All threads finished")
-    threadsDone = true
-}
-
-func asyncFunc(num test) {
-    :print("Ran: " + test)
-    :wait(test)
-    counter += 1
 }

@@ -170,4 +170,8 @@ void load_parser_tests(vector<test_t> &tests) {
     tests.emplace_back("PARSE: Program", [&]{ test_return_type(":START: { int i=0; } :UPDATE: { i++; }", parse_program, NODE_TYPE::PROGRAM); });
 
     tests.emplace_back(TEST_NAME_FOR_SPACE, []{});
+
+    tests.emplace_back("PARSE: Prefabs 1", [&]{ test_return_type("prefab test {}", parse_prefab_def, NODE_TYPE::PREFAB_DEF); });
+    tests.emplace_back("PARSE: Prefabs 2", [&]{ test_return_type("prefab test {num val1}", parse_prefab_def, NODE_TYPE::PREFAB_DEF); });
+    tests.emplace_back("PARSE: Prefabs 3", [&]{ test_return_type("prefab test {float f=1; func foo() {}}", parse_prefab_def, NODE_TYPE::PREFAB_DEF); });
 }

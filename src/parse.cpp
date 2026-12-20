@@ -18,13 +18,13 @@ AST_Nib_Pair_t expression_seg_parse(Nibbler nibbler, std::function< AST_Nib_Pair
 
 void push_children(AST_Node &parent, vector<AST_Node> children, bool ignoreNon=true);
 
-// {import_statement} , {core_function | function_def | variable_def}
+// {import_statement} , {core_function | function_def | variable_def | prefab_def}
 AST_Nib_Pair_t parse_program(Nibbler nibbler) {
     node_vec_t imports, functions;
 
     tie(nibbler, imports) = many_0(nibbler, parse_import_statement);
     tie(nibbler, functions) = many_0(nibbler, [&](Nibbler n) {
-        return alt(n, {parse_core_function, parse_function_def, parse_variable_def});
+        return alt(n, {parse_core_function, parse_function_def, parse_variable_def, parse_prefab_def});
     });
 
     AST_Node res(NODE_TYPE::PROGRAM);
@@ -138,7 +138,7 @@ AST_Nib_Pair_t parse_vartype(Nibbler nibbler) {
     return {nibbler, vartype};
 }
 
-// VARTYPE , identifier , {',' , identifier} , ['=' , expression]
+// VARTYPE , identifier , {',' , identifier} , ['=' , expression] , [';']
 AST_Nib_Pair_t parse_variable_def(Nibbler nibbler) {
     AST_Node vartype, first, expression;
     node_vec_t rest;
@@ -155,6 +155,10 @@ AST_Nib_Pair_t parse_variable_def(Nibbler nibbler) {
         n = require(n, TOK_TYPE::EQUALS).first;
         return parse_expression(n);
     });
+
+    nibbler = opt(nibbler, [&](Nibbler n){
+        return require(n, TOK_TYPE::SEMICOLON);
+    }).first;
 
     AST_Node res(NODE_TYPE::VARIABLE_DEF);
     push_children(res, {vartype, first});
