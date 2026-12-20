@@ -34,6 +34,9 @@ AST_Nib_Pair_t parse_program(Nibbler nibbler);
 //preprocessor
 AST_Nib_Pair_t parse_import_statement(Nibbler nibbler);
 
+//prefabs
+AST_Nib_Pair_t parse_prefab_def(Nibbler nibbler);
+
 //main parse functions
 AST_Nib_Pair_t parse_core_function(Nibbler nibbler);
 AST_Nib_Pair_t parse_start_func(Nibbler nibbler);

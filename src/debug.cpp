@@ -94,6 +94,7 @@ string tok_type_to_string(TOK_TYPE tok) {
 std::string AST_node_type_to_string(NODE_TYPE node) {
     switch(node) {
         case PROGRAM: return "program";
+        case PREFAB_DEF: return "prefab definition";
         case IMPORT_STATEMENT: return "import statement";
         case CORE_FUNCTION: return "core function";
         case FUNCTION_DEF: return "function def";

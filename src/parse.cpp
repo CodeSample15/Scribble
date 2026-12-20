@@ -34,7 +34,7 @@ AST_Nib_Pair_t parse_program(Nibbler nibbler) {
     return {nibbler, res};
 }
 
-//PREPROCESSOR
+// PREPROCESSOR
 
 // 'use' , chained_identifier , 'as' , chained_identifier
 AST_Nib_Pair_t parse_import_statement(Nibbler nibbler) {
@@ -51,7 +51,27 @@ AST_Nib_Pair_t parse_import_statement(Nibbler nibbler) {
     return {nibbler, res};
 }
 
-//MAIN STUFF
+// MAIN STUFF
+
+// 'prefab' , identifier , '{' , { variable_def | function_def } '}'
+AST_Nib_Pair_t parse_prefab_def(Nibbler nibbler) {
+    AST_Node ident;
+    node_vec_t defs;
+
+    nibbler = require(nibbler, TOK_TYPE::PREFAB).first;
+    tie(nibbler, ident) = parse_identifier(nibbler);
+    nibbler = require(nibbler, TOK_TYPE::OPEN_CURLY).first;
+    tie(nibbler, defs) = many_0(nibbler, [&](Nibbler n) {
+        return alt(n, {parse_variable_def, parse_function_def});
+    });
+    nibbler = require(nibbler, TOK_TYPE::CLOSE_CURLY).first;
+
+    AST_Node res(NODE_TYPE::PREFAB_DEF);
+    push_children(res, {ident});
+    push_children(res, defs);
+
+    return {nibbler, res};
+}
 
 // start_func | update_func
 AST_Nib_Pair_t parse_core_function(Nibbler nibbler) {
