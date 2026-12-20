@@ -2,7 +2,10 @@
 #include "utils/helpers.hpp"
 #include "err.hpp"
 
+#define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
+
 using namespace std;
+using namespace Interpreter;
 
 TemplateObjects::Prefab::Prefab(string objName) {
     type = "UNDEFINED"; // default type if the variable is not assigned. SHOULD NOT create issues because the Scribble interpreter should catch the incorrect prefab name before constructing this
@@ -19,7 +22,7 @@ TemplateObjects::Prefab::Prefab(string objName) {
 TemplateObjects::Prefab::Prefab(Prefab* other) {
     SymbolTableValues variablesCopy;
     for(auto const& [name, otherAnyVal] : other->variables) {
-        Interpreter::AnyValue copiedVal;
+        AnyValue copiedVal;
         copiedVal.type = otherAnyVal.type;
         copiedVal.dimension = otherAnyVal.dimension;
 
@@ -32,4 +35,22 @@ TemplateObjects::Prefab::Prefab(Prefab* other) {
     }
 
     functions = other->functions;
+}
+
+AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> args) {
+    auto funcSearch = functions.find(name);
+    if(funcSearch == functions.end()) 
+        throw ScribbleErr{0,0, "Function '" + name + "' doesn't exist", ERR_TYPE::INVALID_FUN_CALL};
+    auto funPtr = funcSearch->second;
+
+    // prep the environment
+    auto params = Utils::getFuncParamsFromNode(funPtr);
+    auto funMemTable = Utils::createMemTableFromArgs(nullptr, params, args);
+
+    // create the function return context
+    auto funcReturnCtx = make_shared<AnyValue>();
+    funcReturnCtx->type = EVAL_RES_TYPE::None;
+
+    // execute the function
+    return eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, nullptr, funMemTable);
 }
