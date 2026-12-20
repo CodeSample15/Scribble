@@ -73,6 +73,7 @@ void load_lexer_tests(vector<test_t> &tests) {
     //testing keywords
     tests.emplace_back("LEX: keyword: use", [&]{ test_type_lex("use", TOK_TYPE::USE, "use"); });
     tests.emplace_back("LEX: keyword: as", [&]{ test_type_lex("as", TOK_TYPE::AS, "as"); });
+    tests.emplace_back("LEX: keyword: prefab", [&]{ test_type_lex("prefab", TOK_TYPE::PREFAB, "prefab"); });
     tests.emplace_back("LEX: keyword: if", [&]{ test_type_lex("if", TOK_TYPE::IF, "if"); });
     tests.emplace_back("LEX: keyword: else if", [&]{ test_type_lex("else if", TOK_TYPE::ELSE_IF, "else if"); });
     tests.emplace_back("LEX: keyword: else", [&]{ test_type_lex("else", TOK_TYPE::ELSE, "else"); });
