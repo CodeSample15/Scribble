@@ -37,6 +37,17 @@ namespace TemplateObjects {
 
     // User defined object (similar to "class" in C++)
     class Prefab : VariableWithProperties {
-        
+    public:
+        Prefab(std::string objName);
+        Prefab(Prefab* other);
+
+        Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args);
+        Interpreter::AnyValue GetValue(std::string name);
+
+    private:
+        static std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> definedPrefabs;
+
+        SymbolTableValues variables;
+        UserDefinedFuncMap funcs;
     };
 }

@@ -64,7 +64,7 @@ update_func         = ':UPDATE:{' , body , '}'
 # Function declarations:
 VALID_FUNCTION_MODIFIER = 'thread' | 'quiet' |  # room to grow with more function modifiers
 
-function_def        = [function_modifier] , 'fun' , identifier , '(' , [parameters] , ')' , '{' , body , '}'
+function_def        = [function_modifier] , 'func' , identifier , '(' , [parameters] , ')' , '{' , body , '}'
 
 function_modifier   = '[' , VALID_FUNCTION_MODIFIER , {',' , VALID_FUNCTION_MODIFIER} , ']'
 
