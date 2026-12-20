@@ -44,10 +44,12 @@ namespace TemplateObjects {
         Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args);
         Interpreter::AnyValue GetValue(std::string name);
 
+        static void registerNewPrefab(std::string name, SymbolTableValues variables, UserDefinedFuncMap functions);
     private:
         static std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> definedPrefabs;
 
+        std::string type;
         SymbolTableValues variables;
-        UserDefinedFuncMap funcs;
+        UserDefinedFuncMap functions;
     };
 }

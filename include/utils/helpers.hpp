@@ -13,6 +13,7 @@ namespace Utils {
     void checkSingleVal(Interpreter::AnyValue val, std::shared_ptr<AST_Node> &node);
     std::shared_ptr<void> defaultValueFor(Interpreter::EVAL_RES_TYPE);
     std::shared_ptr<void> duplicateValue(Interpreter::EVAL_RES_TYPE, std::shared_ptr<void>);
+    std::shared_ptr<void> duplicateMatrix(std::vector<int> shape, Interpreter::EVAL_RES_TYPE dtype, std::shared_ptr<void> val);
     std::shared_ptr<void> newArrayOfShape(std::vector<int> shape, Interpreter::EVAL_RES_TYPE dtype);
     Interpreter::AnyValue valueFromArrayIndex(Interpreter::AnyValue arr, std::vector<int> index);
     std::pair<std::shared_ptr<void>, Interpreter::EVAL_RES_TYPE> castNumValue(double val, Interpreter::EVAL_RES_TYPE type1, Interpreter::EVAL_RES_TYPE type2);
