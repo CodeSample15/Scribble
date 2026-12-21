@@ -23,7 +23,7 @@ TemplateObjects::Prefab::Prefab(string objName) {
 }
 
 TemplateObjects::Prefab::Prefab(Prefab* other) {
-    SymbolTableValues variablesCopy;
+    // copy over variables
     for(auto const& [name, otherAnyVal] : other->variables) {
         AnyValue copiedVal;
         copiedVal.type = otherAnyVal.type;
@@ -34,9 +34,10 @@ TemplateObjects::Prefab::Prefab(Prefab* other) {
         else
             copiedVal.value = Utils::duplicateMatrix(otherAnyVal.dimension, otherAnyVal.type, otherAnyVal.value);
         
-        variablesCopy.push_back({name, copiedVal});
+        variables.push_back({name, copiedVal});
     }
 
+    // copy over pointers to functions
     functions = other->functions;
 }
 

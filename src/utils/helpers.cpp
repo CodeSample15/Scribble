@@ -61,10 +61,8 @@ shared_ptr<void> Utils::duplicateValue(EVAL_RES_TYPE type, shared_ptr<void> val)
             TemplateObjects::GameObject clone((TemplateObjects::GameObject*)val.get());
             return make_shared<TemplateObjects::GameObject>(clone);
         }
-        case EVAL_RES_TYPE::Prefab: {
-            TemplateObjects::Prefab clone((TemplateObjects::Prefab*)val.get());
-            return make_shared<TemplateObjects::Prefab>(clone);
-        }
+        case EVAL_RES_TYPE::Prefab:
+            return make_shared<TemplateObjects::Prefab>((TemplateObjects::Prefab*)val.get());
         default:
             break; // TODO: custom values
     }

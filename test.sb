@@ -1,6 +1,5 @@
 :START: {
     test testPrefab
-    testPrefab.foo()
     :print("val: " + testPrefab.f)
 }
 
@@ -12,6 +11,6 @@ prefab test {
     float f=1.0
 
     func foo() {
-
+        :print("sup")
     }
 }
