@@ -1,47 +1,14 @@
 :START: {
-    :print("val: " + testPrefab.f)
-    testPrefab.foo()
-    testPrefab.listArr("I hope this works oml")
-
-    // test that copying works
-    test copyPrefab = testPrefab
-    copyPrefab.foo()
-
-    testPrefab.listArr("This is the original")
-    :print("")
-    copyPrefab.listArr("This is the clone (should be changed)")
+    num[2,2] test
+    passByValue(test)
 }
 
 :UPDATE: {
     if $BTN_ESC {
         return
     }
-
-    testPrefab.draw()
 }
 
-prefab test {
-    GameObject player
-    float f=1.0
-    float[2,2] x
-
-    func foo() {
-        :print(""+f)
-        x[0,0] += 1
-    }
-
-    func listArr(string msg) {
-        :print(msg)
-        repeat :shape(x)[0] # i {
-            repeat :shape(x)[1] # j {
-                :print(""+x[i,j])
-            } 
-        }
-    }
-
-    func draw() {
-        :print("drawing!")
-        player.draw()
-    }
+func passByValue(num[] arr) {
+    :print(""+:len(arr))
 }
-test testPrefab

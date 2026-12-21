@@ -37,7 +37,7 @@ shared_ptr<void> Utils::defaultValueFor(EVAL_RES_TYPE resType) {
             return make_shared<string>("");
         case EVAL_RES_TYPE::GameObject:
             return make_shared<TemplateObjects::GameObject>();
-        default:
+        default: // No default for prefab since that should be handled by the interpreter (need the name of the prefab we're making)
             break; // TODO: custom values
     }
 
@@ -208,7 +208,7 @@ void Utils::indexVariable(AnyValue* val, AST_Node* idx, shared_ptr<vector<size_t
     *val = valueFromArrayIndex(*val, index);
 }
 
-shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root, vector<pair<EVAL_RES_TYPE, string>> params, vector<AnyValue> args) {
+shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root, vector<pair<EVAL_RES_TYPE, string>> params, vector<AnyValue> args, bool forcePassByValue) {
     // create stack / scope
     auto funMemTable = make_shared<SymbolTable>();
     funMemTable->parent = nullptr;
@@ -234,10 +234,26 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
             else if(!isPrimitive(params[i].first) && !isPrimitive(args[i].type)) {
                 if(params[i].first == args[i].type) {
                     // pass by reference
-                    funMemTable->values.push_back({
-                        name, 
-                        args[i]
-                    });
+                    if(forcePassByValue) {
+                        AnyValue copy;
+                        copy.dimension = args[i].dimension;
+                        copy.type = args[i].type;
+
+                        if(copy.dimension.size() == 1 && copy.dimension[0] == 1)
+                            copy.value = duplicateValue(args[i].type, args[i].value);
+                        else
+                            copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value);
+
+                        funMemTable->values.push_back({
+                            name,
+                            copy
+                        });
+                    } else {
+                        funMemTable->values.push_back({
+                            name, 
+                            args[i]
+                        });
+                    }
                 } else {
                     throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
                 }
