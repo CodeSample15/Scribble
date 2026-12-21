@@ -452,8 +452,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     try {
                         tmp = casted->CallFunction(funCall->children[0]->tok->lexeme, args);
                     } catch (ScribbleErr &e) {
-                        // throw with parent
-                        throwScribbleError(funCall->children[0], "Error in function", e.type, e.type==ERR_TYPE::INVALID_FUN_CALL ? nullptr : make_shared<ScribbleErr>(e));
+                        // throw error with parent if something wrong happened within the function and without parent if something's wrong with the function call itself
+                        if(e.type == ERR_TYPE::INVALID_FUN_CALL)
+                            throwScribbleError(funCall->children[0], e.msg, e.type, nullptr);
+                        else
+                            throwScribbleError(funCall->children[0], "Error in function", e.type, make_shared<ScribbleErr>(e));
                     }
                 }
                 else if(varRef->children[0]->type == NODE_TYPE::IDENT) {
