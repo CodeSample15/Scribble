@@ -48,7 +48,7 @@ There are countless ways to develop video games and graphical applications. Howe
 - [ ] Graphics module improvements
     - [ ] Collision detection
     - [ ] Sprites loaded from files
-- [ ] Prefabs (aka "classes")
+- [X] Prefabs (aka "classes")
 
 ## Language Grammar
 ```EBNF
