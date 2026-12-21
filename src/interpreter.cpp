@@ -178,7 +178,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                         }
                     }
 
-                    functions.insert({name, root->children[i]});
+                    functions.insert({funcName, root->children[i]});
                 }
             }
 

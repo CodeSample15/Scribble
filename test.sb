@@ -1,6 +1,7 @@
 :START: {
     test testPrefab
     :print("val: " + testPrefab.f)
+    testPrefab.foo()
 }
 
 :UPDATE: {
