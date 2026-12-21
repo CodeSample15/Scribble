@@ -17,3 +17,5 @@ file( GLOB SOURCES "src/*.cpp" "src/utils/*.cpp" "src/runtime/*.cpp" "src/runtim
 include_directories( include )
 add_executable( scribble ${SOURCES} )
 target_link_libraries( scribble PRIVATE SFML::Graphics )
+
+install( TARGETS scribble )
