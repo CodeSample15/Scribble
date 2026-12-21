@@ -1,0 +1,83 @@
+#include "runtime/templates.hpp"
+#include "utils/helpers.hpp"
+#include "err.hpp"
+#include "debug.hpp"
+
+#define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
+
+using namespace std;
+using namespace Interpreter;
+
+unordered_map<string, pair<SymbolTableValues, UserDefinedFuncMap>> TemplateObjects::Prefab::definedPrefabs;
+
+TemplateObjects::Prefab::Prefab(string objName) {
+    type = "UNDEFINED"; // default type if the variable is not assigned. SHOULD NOT create issues because the Scribble interpreter should catch the incorrect prefab name before constructing this
+
+    // attempt to find the requested object name and throws an error if not
+    auto search = definedPrefabs.find(objName);
+    if(search == definedPrefabs.end()) throw ScribbleErr{0,0,"Prefab does not exist",ERR_TYPE::UNKNOWN_DTYPE};
+
+    type = objName;
+    variables = search->second.first;
+    functions = search->second.second;
+}
+
+TemplateObjects::Prefab::Prefab(Prefab* other) {
+    // copy over variables
+    for(auto const& [name, otherAnyVal] : other->variables) {
+        AnyValue copiedVal;
+        copiedVal.type = otherAnyVal.type;
+        copiedVal.dimension = otherAnyVal.dimension;
+
+        if(otherAnyVal.dimension.size() == 1 && otherAnyVal.dimension[0] == 1)
+            copiedVal.value = Utils::duplicateValue(otherAnyVal.type, otherAnyVal.value);
+        else
+            copiedVal.value = Utils::duplicateMatrix(otherAnyVal.dimension, otherAnyVal.type, otherAnyVal.value);
+        
+        variables.push_back({name, copiedVal});
+    }
+
+    // copy over pointers to functions
+    functions = other->functions;
+}
+
+AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> args) {
+    auto funcSearch = functions.find(name);
+    if(funcSearch == functions.end()) 
+        throw ScribbleErr{0,0, "Function '" + name + "' doesn't exist", ERR_TYPE::INVALID_FUN_CALL};
+    auto funPtr = funcSearch->second;
+
+    // prep the environment
+    auto params = Utils::getFuncParamsFromNode(funPtr);
+    auto funMemTable = Utils::createMemTableFromArgs(nullptr, params, args);
+
+    // add the object's own variables to the stack
+    for(auto &var : variables)
+        funMemTable->values.push_back(var);
+
+    // create the function return context
+    auto funcReturnCtx = make_shared<AnyValue>();
+    funcReturnCtx->type = EVAL_RES_TYPE::None;
+
+    // execute the function
+    return eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, nullptr, funMemTable);
+}
+
+AnyValue TemplateObjects::Prefab::GetValue(string name) {
+    for(auto &[searchName, var] : variables) {
+        if(searchName == name)
+            return var;
+    }
+
+    throw ScribbleErr{0,0,"Variable '" + name + "' not found.", ERR_TYPE::INVALID_SYMBOL};
+    return NOVALUE;
+}
+
+void TemplateObjects::Prefab::registerNewPrefab(string name, SymbolTableValues variables, UserDefinedFuncMap functions) {
+    // TODO: this method isn't going to work when we have file imports
+    if(ValidDTypes.find(name)!=ValidDTypes.end())
+        throw ScribbleErr{0,0,"Prefab '" + name + "' is already defined",ERR_TYPE::BAD_NAME};
+
+    definedPrefabs.insert({name, {variables, functions}});
+    Interpreter::ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});
+}

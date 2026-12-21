@@ -1,31 +1,47 @@
-num counter = 0
-bool threadsDone = false
-
 :START: {
-    repeat 5 # i {
-        :async("asyncFunc", i)
-    }
+    :print("val: " + testPrefab.f)
+    testPrefab.foo()
+    testPrefab.listArr("I hope this works oml")
+
+    // test that copying works
+    test copyPrefab = testPrefab
+    copyPrefab.foo()
+
+    testPrefab.listArr("This is the original")
+    :print("")
+    copyPrefab.listArr("This is the clone (should be changed)")
 }
 
 :UPDATE: {
-    if threadsDone {
+    if $BTN_ESC {
         return
     }
+
+    testPrefab.draw()
 }
 
-[coroutine]
-func watchdog() {
-    :print("Auto started")
-    while counter < 4 {
-        :wait(0.01)
+prefab test {
+    GameObject player
+    float f=1.0
+    float[2,2] x
+
+    func foo() {
+        :print(""+f)
+        x[0,0] += 1
     }
 
-    :print("All threads finished")
-    threadsDone = true
-}
+    func listArr(string msg) {
+        :print(msg)
+        repeat :shape(x)[0] # i {
+            repeat :shape(x)[1] # j {
+                :print(""+x[i,j])
+            } 
+        }
+    }
 
-func asyncFunc(num test) {
-    :print("Ran: " + test)
-    :wait(test)
-    counter += 1
+    func draw() {
+        :print("drawing!")
+        player.draw()
+    }
 }
+test testPrefab

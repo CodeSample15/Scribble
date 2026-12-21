@@ -9,6 +9,8 @@ enum TOK_TYPE {
     AS,                             // as
 
     //keywords
+    PREFAB,                         // prefab
+
     IF,                             // if
     ELSE_IF,                        // else if
     ELSE,                           // else

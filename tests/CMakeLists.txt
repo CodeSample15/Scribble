@@ -21,7 +21,7 @@ add_executable( scribble_tests ${TESTS_SRC} )
 include_directories( ../include )
 
 #compile the main program
-file( GLOB SCRIBBLE_SRC "../src/*.cpp" "../src/utils/*.cpp" "../src/runtime/*.cpp")
+file( GLOB SCRIBBLE_SRC "../src/*.cpp" "../src/utils/*.cpp" "../src/runtime/*.cpp" "../src/runtime/templates/*.cpp")
 list(REMOVE_ITEM SCRIBBLE_SRC "../src/main.cpp")
 add_library( scribble ${SCRIBBLE_SRC} )
 target_link_libraries( scribble PRIVATE SFML::Graphics )

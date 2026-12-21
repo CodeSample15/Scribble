@@ -13,8 +13,6 @@ void ASSERT_MAIN_THREAD(string funcName) {
         throw ScribbleErr{0, 0, "Function '" + funcName + "' can only be called from main thread", ERR_TYPE::ILLEGAL_CALL};
 }
 
-TemplateObjects::VariableWithProperties::~VariableWithProperties() {};
-
 TemplateObjects::GameObject::GameObject() {
     // TODO: this can be cleaned up with a helper function so easily
     variables.push_back({"x", AnyValue{

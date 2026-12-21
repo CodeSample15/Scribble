@@ -48,11 +48,11 @@ There are countless ways to develop video games and graphical applications. Howe
 - [ ] Graphics module improvements
     - [ ] Collision detection
     - [ ] Sprites loaded from files
-- [ ] Sprites (aka "classes")
+- [ ] Prefabs (aka "classes")
 
 ## Language Grammar
 ```EBNF
-program = {import_statement} , {core_function | function_def | variable_def}
+program = {import_statement} , {core_function | function_def | variable_def | prefab_def}
 
 import_statement    = 'use' , chained_identifier , 'as' , chained_identifier
 
@@ -64,7 +64,7 @@ update_func         = ':UPDATE:{' , body , '}'
 # Function declarations:
 VALID_FUNCTION_MODIFIER = 'thread' | 'quiet' |  # room to grow with more function modifiers
 
-function_def        = [function_modifier] , 'fun' , identifier , '(' , [parameters] , ')' , '{' , body , '}'
+function_def        = [function_modifier] , 'func' , identifier , '(' , [parameters] , ')' , '{' , body , '}'
 
 function_modifier   = '[' , VALID_FUNCTION_MODIFIER , {',' , VALID_FUNCTION_MODIFIER} , ']'
 
@@ -121,6 +121,10 @@ while_loop          = 'while' , expression , '{' , body , '}'
 repeat_loop         = 'repeat' , expression , ['#' , identifier] , '{' , body , '}'
 
 chained_identifier  = {(function_call | identifier) , [arr_index] , '.'} , (function_call | identifier) , [arr_index]
+
+# prefabs
+
+prefab_def          = 'prefab' , identifier , '{' , { variable_def | function_def } '}'
 
 # mathematical and boolean expressions
 expression          = exp_orl

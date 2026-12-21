@@ -21,7 +21,7 @@ shared_ptr<thread::id> Interpreter::MainThreadID = nullptr;
 
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
 shared_ptr<AST_Node> Interpreter::UpdateFunction = nullptr;
-unordered_map<string, shared_ptr<AST_Node>> Interpreter::Functions;
+UserDefinedFuncMap Interpreter::Functions;
 PreMadeFunctions Interpreter::BuiltInFunctions;
 unordered_map<string, EVAL_RES_TYPE> Interpreter::ValidDTypes;
 
@@ -67,7 +67,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 // temporary array to keep track of global variables owned by the global variable space
                 auto globalOwnedGlobals = make_shared<vector<size_t>>();
 
-                eval(node, nullptr, globalOwnedGlobals, memTable);
+                try {
+                    eval(node, nullptr, globalOwnedGlobals, memTable);
+                } catch(ScribbleErr &e) {
+                    throwScribbleError(node, e.msg, e.type);
+                }
 
                 // clear locks on owned global variables
                 for(auto& owned : *globalOwnedGlobals)
@@ -154,6 +158,37 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             // TODO
             break;
 
+        case NODE_TYPE::PREFAB_DEF: {
+            string name = root->children[0]->tok->lexeme;
+
+            UserDefinedFuncMap functions;
+            auto variables = newScopeWithParent(nullptr);
+            auto returnCtx = make_shared<AnyValue>();
+
+            for(size_t i=1; i<root->children.size(); i++) {
+                if(root->children[i]->type == NODE_TYPE::VARIABLE_DEF) {
+                    eval(root->children[i], returnCtx, ownedGlobalVariables, variables);
+                } else if(root->children[i]->type == NODE_TYPE::FUNCTION_DEF) {
+                    // get name of function
+                    string funcName = "";
+                    for(auto &c : root->children[i]->children) {
+                        if(c->type == NODE_TYPE::IDENT) {
+                            funcName = c->tok->lexeme;
+                            break;
+                        }
+                    }
+
+                    if(functions.find(funcName) != functions.end())
+                        throwScribbleError(root->children[i], "Duplicate function definition in prefab: '" + funcName + "'", ERR_TYPE::BAD_NAME);
+
+                    functions.insert({funcName, root->children[i]});
+                }
+            }
+
+            TemplateObjects::Prefab::registerNewPrefab(name, variables->values, functions);
+            break;
+        }
+
         case NODE_TYPE::VARIABLE_DEF: {
             vector<string> idents;
             AnyValue val;
@@ -196,7 +231,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 if (memTable != nullptr) {
                     for(auto &var : memTable->values) {
                         if(var.first == nextName)
-                            throwScribbleError(root->children[i], "Variable name already exists in current scope", ERR_TYPE::BAD_NAME);
+                            throwScribbleError(root->children[i], "Variable name already exists in current scope: '" + nextName + "'", ERR_TYPE::BAD_NAME);
                     }
                 }
 
@@ -212,7 +247,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 } 
                 else {
                     // No user specified starting value, use default
-                    val = AnyValue{{1}, defaultValueFor(dtype), dtype};
+                    if(dtype == EVAL_RES_TYPE::Prefab)
+                        val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(root->children[0]->tok->lexeme), dtype};
+                    else
+                        val = AnyValue{{1}, defaultValueFor(dtype), dtype};
                 }
             } else {
                 // TODO: allow arrays to be assigned by literals somehow
@@ -394,7 +432,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             for(size_t i=1; i < root->children.size(); i++) {
                 // in order for the next node in the chain to access something in tmp, tmp must be something that can be accessed via `.`
                 try {
-                    checkForAllowedDtype(tmp, {EVAL_RES_TYPE::GameObject}, root->children[i]);
+                    checkForAllowedDtype(tmp, {EVAL_RES_TYPE::GameObject, EVAL_RES_TYPE::Prefab}, root->children[i]);
                 } catch(ScribbleErr &e) {
                     // catch error and throw new one with better error message and type
                     throwScribbleError(root->children[i-1], "Value has no fields to access", ERR_TYPE::BAD_TYPE);
@@ -417,13 +455,20 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     try {
                         tmp = casted->CallFunction(funCall->children[0]->tok->lexeme, args);
                     } catch (ScribbleErr &e) {
-                        // throw with parent
-                        throwScribbleError(funCall->children[0], "Error in function", e.type, make_shared<ScribbleErr>(e));
+                        // throw error with parent if something wrong happened within the function and without parent if something's wrong with the function call itself
+                        if(e.type == ERR_TYPE::INVALID_FUN_CALL)
+                            throwScribbleError(funCall->children[0], e.msg, e.type, nullptr);
+                        else
+                            throwScribbleError(funCall->children[0], "Error in function", e.type, make_shared<ScribbleErr>(e));
                     }
                 }
                 else if(varRef->children[0]->type == NODE_TYPE::IDENT) {
                     // next item is a variable
-                    tmp = casted->GetValue(varRef->children[0]->tok->lexeme);
+                    try {
+                        tmp = casted->GetValue(varRef->children[0]->tok->lexeme);
+                    } catch (ScribbleErr &e) {
+                        throwScribbleError(varRef->children[0], e.msg, e.type);
+                    }
                 }
 
                 // Check for variable index

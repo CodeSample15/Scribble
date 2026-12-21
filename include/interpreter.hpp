@@ -1,5 +1,6 @@
 #pragma once
 
+#include <thread>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -12,6 +13,7 @@
 #define SCRIBBLE_FLOAT_REP double
 
 #define SymbolTableValues std::vector< std::pair< std::string, Interpreter::AnyValue > >
+#define UserDefinedFuncMap std::unordered_map<std::string, std::shared_ptr<AST_Node>>
 #define PreMadeFunctions std::unordered_map<std::string, std::function<Interpreter::AnyValue(std::vector<Interpreter::AnyValue>)>>
 
 // function modifiers
@@ -26,6 +28,7 @@ namespace Interpreter {
         Bool,
         String,
         GameObject,
+        Prefab,
         RETURN, // for returning from a function without a value. TODO: change this logic this is confusing af to read
     };
 
@@ -55,7 +58,7 @@ namespace Interpreter {
 
     extern std::shared_ptr<AST_Node> StartFunction;
     extern std::shared_ptr<AST_Node> UpdateFunction;
-    extern std::unordered_map<std::string, std::shared_ptr<AST_Node>> Functions;
+    extern UserDefinedFuncMap Functions;
     extern PreMadeFunctions BuiltInFunctions;
     extern std::unordered_map<std::string, EVAL_RES_TYPE> ValidDTypes;
 

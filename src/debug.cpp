@@ -29,6 +29,7 @@ string tok_type_to_string(TOK_TYPE tok) {
     switch (tok) {
         case USE: return "use";
         case AS: return "as";
+        case PREFAB: return "prefab";
         case IF: return "if";
         case ELSE_IF: return "else if";
         case ELSE: return "else";
@@ -93,6 +94,7 @@ string tok_type_to_string(TOK_TYPE tok) {
 std::string AST_node_type_to_string(NODE_TYPE node) {
     switch(node) {
         case PROGRAM: return "program";
+        case PREFAB_DEF: return "prefab definition";
         case IMPORT_STATEMENT: return "import statement";
         case CORE_FUNCTION: return "core function";
         case FUNCTION_DEF: return "function def";
@@ -146,6 +148,7 @@ std::string data_type_to_string(Interpreter::EVAL_RES_TYPE type) {
         case Interpreter::Bool: return "bool";
         case Interpreter::String: return "string";
         case Interpreter::GameObject: return "GameObject";
+        case Interpreter::Prefab: return "Prefab";
 
         default: return "Other";
     }

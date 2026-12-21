@@ -209,6 +209,8 @@ TOK_TYPE check_is_keyword(string &lexeme, file_reader::file_reader &fr) {
         return TOK_TYPE::USE;
     else if(lexeme == "as")
         return TOK_TYPE::AS;
+    else if(lexeme == "prefab")
+        return TOK_TYPE::PREFAB;
     else if(lexeme == "if")
         return TOK_TYPE::IF;
     else if(lexeme == "else") {

@@ -44,7 +44,7 @@ shared_ptr<void> Utils::defaultValueFor(EVAL_RES_TYPE resType) {
     return make_shared<int>(0);
 }
 
-// Make a duplicate of a variable
+// Make a duplicate of a variable (single value only, use duplicateMatrix for multiple values)
 shared_ptr<void> Utils::duplicateValue(EVAL_RES_TYPE type, shared_ptr<void> val) {
     switch(type) {
         case EVAL_RES_TYPE::None:
@@ -61,11 +61,40 @@ shared_ptr<void> Utils::duplicateValue(EVAL_RES_TYPE type, shared_ptr<void> val)
             TemplateObjects::GameObject clone((TemplateObjects::GameObject*)val.get());
             return make_shared<TemplateObjects::GameObject>(clone);
         }
+        case EVAL_RES_TYPE::Prefab:
+            return make_shared<TemplateObjects::Prefab>((TemplateObjects::Prefab*)val.get());
         default:
             break; // TODO: custom values
     }
 
     return make_shared<int>(0);
+}
+
+// similar to newArrayOfShape below, recursively traverse array and copy the values in the array
+std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dtype, shared_ptr<void> val) {
+    auto arr = make_shared<vector<AnyValue>>();
+    auto start = shape.begin()+1;
+    vector<int> subShape(start, shape.end());
+
+    auto subMatrix = *(vector<AnyValue>*)val.get();
+
+    for(int i=0; i<shape[0]; i++) {
+        if(shape.size() == 1) {
+            arr->push_back(AnyValue {
+                {1},
+                duplicateValue(dtype, subMatrix[i].value),
+                dtype
+            });
+        } else {
+            arr->push_back(AnyValue {
+                subShape,
+                duplicateMatrix(subShape, dtype, subMatrix[i].value),
+                dtype
+            });
+        }
+    }
+
+    return arr;
 }
 
 // recursive method of creating a new <<matrix of variable size

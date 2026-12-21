@@ -12,8 +12,10 @@ FetchContent_Declare(SFML
 FetchContent_MakeAvailable(SFML)
 
 add_compile_options(-O3 -Wall -Werror) # use Wall, Werror for development, GET RID OF ALL WARNINGS BEFORE PUSHING
-file( GLOB SOURCES "src/*.cpp" "src/utils/*.cpp" "src/runtime/*.cpp" )
+file( GLOB SOURCES "src/*.cpp" "src/utils/*.cpp" "src/runtime/*.cpp" "src/runtime/templates/*.cpp" )
 
 include_directories( include )
 add_executable( scribble ${SOURCES} )
 target_link_libraries( scribble PRIVATE SFML::Graphics )
+
+install( TARGETS scribble )
