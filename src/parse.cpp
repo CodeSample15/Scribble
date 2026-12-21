@@ -67,6 +67,7 @@ AST_Nib_Pair_t parse_prefab_def(Nibbler nibbler) {
     nibbler = require(nibbler, TOK_TYPE::CLOSE_CURLY).first;
 
     AST_Node res(NODE_TYPE::PREFAB_DEF);
+    res.tok = ident.tok;
     push_children(res, {ident});
     push_children(res, defs);
 

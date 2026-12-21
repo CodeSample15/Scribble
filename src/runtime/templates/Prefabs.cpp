@@ -1,6 +1,7 @@
 #include "runtime/templates.hpp"
 #include "utils/helpers.hpp"
 #include "err.hpp"
+#include "debug.hpp"
 
 #define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
 
@@ -67,7 +68,7 @@ AnyValue TemplateObjects::Prefab::GetValue(string name) {
             return var;
     }
 
-    throw ScribbleErr{0,0,"Variable '" + name + "' not found.", ERR_TYPE::BAD_NAME};
+    throw ScribbleErr{0,0,"Variable '" + name + "' not found.", ERR_TYPE::INVALID_SYMBOL};
     return NOVALUE;
 }
 

@@ -67,7 +67,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 // temporary array to keep track of global variables owned by the global variable space
                 auto globalOwnedGlobals = make_shared<vector<size_t>>();
 
-                eval(node, nullptr, globalOwnedGlobals, memTable);
+                try {
+                    eval(node, nullptr, globalOwnedGlobals, memTable);
+                } catch(ScribbleErr &e) {
+                    throwScribbleError(node, e.msg, e.type);
+                }
 
                 // clear locks on owned global variables
                 for(auto& owned : *globalOwnedGlobals)
@@ -240,7 +244,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 } 
                 else {
                     // No user specified starting value, use default
-                    val = AnyValue{{1}, defaultValueFor(dtype), dtype};
+                    if(dtype == EVAL_RES_TYPE::Prefab)
+                        val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(root->children[0]->tok->lexeme), dtype};
+                    else
+                        val = AnyValue{{1}, defaultValueFor(dtype), dtype};
                 }
             } else {
                 // TODO: allow arrays to be assigned by literals somehow
@@ -422,7 +429,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             for(size_t i=1; i < root->children.size(); i++) {
                 // in order for the next node in the chain to access something in tmp, tmp must be something that can be accessed via `.`
                 try {
-                    checkForAllowedDtype(tmp, {EVAL_RES_TYPE::GameObject}, root->children[i]);
+                    checkForAllowedDtype(tmp, {EVAL_RES_TYPE::GameObject, EVAL_RES_TYPE::Prefab}, root->children[i]);
                 } catch(ScribbleErr &e) {
                     // catch error and throw new one with better error message and type
                     throwScribbleError(root->children[i-1], "Value has no fields to access", ERR_TYPE::BAD_TYPE);
@@ -446,12 +453,16 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                         tmp = casted->CallFunction(funCall->children[0]->tok->lexeme, args);
                     } catch (ScribbleErr &e) {
                         // throw with parent
-                        throwScribbleError(funCall->children[0], "Error in function", e.type, make_shared<ScribbleErr>(e));
+                        throwScribbleError(funCall->children[0], "Error in function", e.type, e.type==ERR_TYPE::INVALID_FUN_CALL ? nullptr : make_shared<ScribbleErr>(e));
                     }
                 }
                 else if(varRef->children[0]->type == NODE_TYPE::IDENT) {
                     // next item is a variable
-                    tmp = casted->GetValue(varRef->children[0]->tok->lexeme);
+                    try {
+                        tmp = casted->GetValue(varRef->children[0]->tok->lexeme);
+                    } catch (ScribbleErr &e) {
+                        throwScribbleError(varRef->children[0], e.msg, e.type);
+                    }
                 }
 
                 // Check for variable index
