@@ -231,7 +231,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 if (memTable != nullptr) {
                     for(auto &var : memTable->values) {
                         if(var.first == nextName)
-                            throwScribbleError(root->children[i], "Variable name already exists in current scope", ERR_TYPE::BAD_NAME);
+                            throwScribbleError(root->children[i], "Variable name already exists in current scope: '" + nextName + "'", ERR_TYPE::BAD_NAME);
                     }
                 }
 
