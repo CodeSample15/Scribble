@@ -14,4 +14,8 @@ prefab test {
     func foo() {
         :print("sup")
     }
+
+    func foo() {
+        :print("hello")
+    }
 }

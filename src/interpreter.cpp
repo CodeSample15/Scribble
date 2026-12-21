@@ -178,6 +178,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                         }
                     }
 
+                    if(functions.find(funcName) != functions.end())
+                        throwScribbleError(root->children[i], "Duplicate function definition in prefab: '" + funcName + "'", ERR_TYPE::BAD_NAME);
+
                     functions.insert({funcName, root->children[i]});
                 }
             }
