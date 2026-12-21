@@ -1,5 +1,4 @@
 :START: {
-    test testPrefab
     :print("val: " + testPrefab.f)
     testPrefab.foo()
     testPrefab.listArr("I hope this works oml")
@@ -14,10 +13,15 @@
 }
 
 :UPDATE: {
-    return
+    if $BTN_ESC {
+        return
+    }
+
+    testPrefab.draw()
 }
 
 prefab test {
+    GameObject player
     float f=1.0
     float[2,2] x
 
@@ -34,4 +38,10 @@ prefab test {
             } 
         }
     }
+
+    func draw() {
+        :print("drawing!")
+        player.draw()
+    }
 }
+test testPrefab
