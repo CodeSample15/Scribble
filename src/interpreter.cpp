@@ -154,6 +154,34 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             // TODO
             break;
 
+        case NODE_TYPE::PREFAB_DEF: {
+            string name = root->children[0]->tok->lexeme;
+
+            UserDefinedFuncMap functions;
+            auto variables = newScopeWithParent(nullptr);
+            auto returnCtx = make_shared<AnyValue>();
+
+            for(size_t i=1; i<root->children.size(); i++) {
+                if(root->children[i]->type == NODE_TYPE::VARIABLE_DEF) {
+                    eval(root->children[i], returnCtx, ownedGlobalVariables, variables);
+                } else if(root->children[i]->type == NODE_TYPE::FUNCTION_DEF) {
+                    // get name of function
+                    string funcName = "";
+                    for(auto &c : root->children[i]->children) {
+                        if(c->type == NODE_TYPE::IDENT) {
+                            funcName = c->tok->lexeme;
+                            break;
+                        }
+                    }
+
+                    functions.insert({name, root->children[i]});
+                }
+            }
+
+            TemplateObjects::Prefab::registerNewPrefab(name, variables->values, functions);
+            break;
+        }
+
         case NODE_TYPE::VARIABLE_DEF: {
             vector<string> idents;
             AnyValue val;

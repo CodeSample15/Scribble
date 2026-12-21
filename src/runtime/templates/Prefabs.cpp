@@ -49,6 +49,10 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
     auto params = Utils::getFuncParamsFromNode(funPtr);
     auto funMemTable = Utils::createMemTableFromArgs(nullptr, params, args);
 
+    // add the object's own variables to the stack
+    for(auto &var : variables)
+        funMemTable->values.push_back(var);
+
     // create the function return context
     auto funcReturnCtx = make_shared<AnyValue>();
     funcReturnCtx->type = EVAL_RES_TYPE::None;
