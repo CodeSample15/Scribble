@@ -1,6 +1,6 @@
 GameObject test
-float xvel = 0
-float yvel = 0
+float xvel = 0.0
+float yvel = 0.0
 
 :START: {
     test.x = 30
@@ -11,12 +11,12 @@ float yvel = 0
         return
     }
 
-    xvel *= 0.8
-    yvel *= 0.8
-    xvel += $JOY_X * $DTIME
-    yvel -= $JOY_Y * $DTIME
+    xvel *= 0.80
+    yvel *= 0.80
+    xvel += $JOY_X * $DTIME * 5
+    yvel -= $JOY_Y * $DTIME * 5
 
     test.x += xvel
-    test.y -= yvel`
+    test.y += yvel
     test.draw()
 }

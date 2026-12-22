@@ -70,7 +70,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 try {
                     eval(node, nullptr, globalOwnedGlobals, memTable);
                 } catch(ScribbleErr &e) {
-                    throwScribbleError(node, e.msg, e.type);
+                    if(e.line == 0 && e.col == 0)
+                        throwScribbleError(node, e.msg, e.type);
+                    else
+                        throw e;
                 }
 
                 // clear locks on owned global variables
