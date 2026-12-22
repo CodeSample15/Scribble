@@ -2,10 +2,13 @@ GameObject test
 float xvel = 0.0
 float yvel = 0.0
 
+GameObject floor
+
 :START: {
     test.x = 30
-    test.setIcon("test")
     test.setColor(235, 64, 52)
+
+    floor.setColor(0, 100, 0)
 }
 
 :UPDATE: {
@@ -13,12 +16,17 @@ float yvel = 0.0
         return
     }
 
+    // collision detection
+    test.isTouching(floor)
+
+    // movement
     xvel += $JOY_X * $DTIME * 0.1
     yvel -= $JOY_Y * $DTIME * 0.1
 
-    test.x += xvel
-    test.y += yvel
+    test.x += xvel * $DTIME * 10
+    test.y += yvel * $DTIME * 10
     test.draw()
+    floor.draw()
 }
 
 [coroutine]

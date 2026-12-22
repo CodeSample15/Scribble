@@ -99,6 +99,36 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get() = loadedTexture.getSize().y;
         isShape = false; // we're a sprite now, not a shape
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
+    } else if(name == "isTouching") {
+        if(args.size() != 1)
+            throw ScribbleErr{0, 0, "isTouching expected 1 arg: (iconPath: GameObject)", ERR_TYPE::INVALID_FUN_CALL};
+        if(Utils::isMatrix(args[0]))
+            throw ScribbleErr{0, 0, "Expected singular value, got collection", ERR_TYPE::INVALID_FUN_CALL};
+        if(args[0].type != EVAL_RES_TYPE::GameObject)
+            throw ScribbleErr{0, 0, "Expected GameObject arg", ERR_TYPE::INVALID_FUN_CALL};
+
+        GameObject* other = (GameObject*)args[0].value.get();
+
+        sf::FloatRect thisBounds;
+        sf::FloatRect otherBounds;
+
+        // determine what we need to cast the icons to for this object and the other
+        if(isShape)
+            thisBounds = ((sf::RectangleShape*)icon.get())->getGlobalBounds();
+        else
+            thisBounds = ((sf::Sprite*)icon.get())->getGlobalBounds();
+
+        if(other->isShape)
+            otherBounds = ((sf::RectangleShape*)other->icon.get())->getGlobalBounds();
+        else
+            otherBounds = ((sf::Sprite*)other->icon.get())->getGlobalBounds();
+
+        // if there is an itersection, the two objects are touching
+        bool touching = false;
+        if(thisBounds.findIntersection(otherBounds))
+            touching = true;
+
+        return AnyValue{{1}, make_shared<bool>(touching), EVAL_RES_TYPE::Bool};
     }
 
     throw ScribbleErr{0, 0, "Function name not found for Object: '" + name + "'", ERR_TYPE::INVALID_FUN_CALL};
@@ -139,13 +169,13 @@ void TemplateObjects::GameObject::updateIcon() {
     int a = *(SCRIBBLE_NUM_REP*)variables[COLORA_VAR_INDEX].second.value.get();
 
     if(isShape) {
-        auto iconShape = dynamic_cast<sf::RectangleShape*>(icon.get());
+        auto iconShape = (sf::RectangleShape*)icon.get();
         iconShape->setPosition({x, y});
         iconShape->setSize({width, height});
         iconShape->setFillColor(sf::Color(r, g, b, a));
         iconShape->setRotation(sf::degrees(rot));
     } else {
-        auto iconSprite = dynamic_cast<sf::Sprite*>(icon.get());
+        auto iconSprite = (sf::Sprite*)icon.get();
         iconSprite->setPosition({x, y});
         iconSprite->setScale({width/(float)loadedTexture.getSize().x, height/(float)loadedTexture.getSize().y});
         iconSprite->setColor(sf::Color(r, g, b, a));
