@@ -1,0 +1,30 @@
+:START: {
+    num[2,2] test
+    test[0,1] = 2
+    acceptsArray(test[0])
+    acceptsArray(test[1])
+
+    changesArray(test[0])
+    changesArray(test[1])
+    acceptsArray(test[0])
+    acceptsArray(test[1])
+
+    :async("acceptsArray", test[0])
+    :async("acceptsArray", test[1])
+
+    :async("changesArray", test[0])
+    :wait(3)
+    acceptsArray(test[0])
+}
+
+:UPDATE: {
+    return
+}
+
+func acceptsArray(num[] arr) {
+    :print(arr[0] + ", " + arr[1])
+}
+
+func changesArray(num[] arr) {
+    arr[0] += 1
+}
