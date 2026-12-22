@@ -24,16 +24,16 @@ TemplateObjects::Prefab::Prefab(string objName) {
 
 TemplateObjects::Prefab::Prefab(Prefab* other) {
     // copy over variables
-    for(auto const& [name, otherAnyVal] : other->variables) {
+    for(auto &[name, otherAnyVal] : other->variables) {
         AnyValue copiedVal;
         copiedVal.type = otherAnyVal.type;
         copiedVal.dimension = otherAnyVal.dimension;
 
-        if(otherAnyVal.dimension.size() == 1 && otherAnyVal.dimension[0] == 1)
-            copiedVal.value = Utils::duplicateValue(otherAnyVal.type, otherAnyVal.value);
-        else
+        if(Utils::isMatrix(otherAnyVal))
             copiedVal.value = Utils::duplicateMatrix(otherAnyVal.dimension, otherAnyVal.type, otherAnyVal.value);
-        
+        else
+            copiedVal.value = Utils::duplicateValue(otherAnyVal.type, otherAnyVal.value);
+            
         variables.push_back({name, copiedVal});
     }
 
