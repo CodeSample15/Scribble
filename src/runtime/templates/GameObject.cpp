@@ -14,66 +14,16 @@ void ASSERT_MAIN_THREAD(string funcName) {
 }
 
 TemplateObjects::GameObject::GameObject() {
-    // TODO: this can be cleaned up with a helper function so easily
-    variables.push_back({"x", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_FLOAT_REP>(0),
-        EVAL_RES_TYPE::Float
-    }});
-
-    variables.push_back({"y", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_FLOAT_REP>(0),
-        EVAL_RES_TYPE::Float
-    }});
-
-    variables.push_back({"width", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_FLOAT_REP>(OBJECT_DEFAULT_WIDTH),
-        EVAL_RES_TYPE::Float
-    }});
-
-    variables.push_back({"height", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_FLOAT_REP>(OBJECT_DEFAULT_HEIGHT),
-        EVAL_RES_TYPE::Float
-    }});
-
-    variables.push_back({"rotation", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_FLOAT_REP>(0),
-        EVAL_RES_TYPE::Float
-    }});
-
-    variables.push_back({"visible", AnyValue{
-        {1},
-        make_shared<bool>(true),
-        EVAL_RES_TYPE::Bool
-    }});
-
-    variables.push_back({"color_r", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_NUM_REP>(255),
-        EVAL_RES_TYPE::Num
-    }});
-
-    variables.push_back({"color_g", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_NUM_REP>(255),
-        EVAL_RES_TYPE::Num
-    }});
-
-    variables.push_back({"color_b", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_NUM_REP>(255),
-        EVAL_RES_TYPE::Num
-    }});
-
-    variables.push_back({"color_a", AnyValue{
-        {1},
-        make_shared<SCRIBBLE_NUM_REP>(255),
-        EVAL_RES_TYPE::Num
-    }});
+    X_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("x", EVAL_RES_TYPE::Float, 0);
+    Y_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("y", EVAL_RES_TYPE::Float, 0);
+    WIDTH_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("width", EVAL_RES_TYPE::Float, OBJECT_DEFAULT_WIDTH);
+    HEIGHT_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("height", EVAL_RES_TYPE::Float, OBJECT_DEFAULT_HEIGHT);
+    ROTATION_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("rotation", EVAL_RES_TYPE::Float, 0);
+    VISIBLE_VAR_INDEX = newVariable<bool>("x", EVAL_RES_TYPE::Bool, true);
+    COLORR_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_r", EVAL_RES_TYPE::Num, 255);
+    COLORG_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_g", EVAL_RES_TYPE::Num, 255);
+    COLORB_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_b", EVAL_RES_TYPE::Num, 255);
+    COLORA_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_a", EVAL_RES_TYPE::Num, 255);
 
     auto defaultIcon = make_shared<sf::RectangleShape>();
     defaultIcon->setSize({OBJECT_DEFAULT_WIDTH, OBJECT_DEFAULT_HEIGHT});
@@ -133,22 +83,22 @@ void TemplateObjects::GameObject::setColor(int r, int g, int b, int a) {
     b = clamp(b, 0, 255);
     a = clamp(a, 0, 255);
 
-    *(SCRIBBLE_NUM_REP*)GetValue("color_r").value.get() = r;
-    *(SCRIBBLE_NUM_REP*)GetValue("color_g").value.get() = g;
-    *(SCRIBBLE_NUM_REP*)GetValue("color_b").value.get() = b;
-    *(SCRIBBLE_NUM_REP*)GetValue("color_a").value.get() = a;
+    *(SCRIBBLE_NUM_REP*)variables[COLORR_VAR_INDEX].second.value.get() = r;
+    *(SCRIBBLE_NUM_REP*)variables[COLORG_VAR_INDEX].second.value.get() = g;
+    *(SCRIBBLE_NUM_REP*)variables[COLORB_VAR_INDEX].second.value.get() = b;
+    *(SCRIBBLE_NUM_REP*)variables[COLORA_VAR_INDEX].second.value.get() = a;
 }
 
 void TemplateObjects::GameObject::updateIcon() {
-    float x = *(SCRIBBLE_FLOAT_REP*)GetValue("x").value.get();
-    float y = *(SCRIBBLE_FLOAT_REP*)GetValue("y").value.get();
-    float width = *(SCRIBBLE_FLOAT_REP*)GetValue("width").value.get();
-    float height = *(SCRIBBLE_FLOAT_REP*)GetValue("height").value.get();
-    float rot = *(SCRIBBLE_FLOAT_REP*)GetValue("rotation").value.get();
-    int r = *(SCRIBBLE_NUM_REP*)GetValue("color_r").value.get();
-    int g = *(SCRIBBLE_NUM_REP*)GetValue("color_g").value.get();
-    int b = *(SCRIBBLE_NUM_REP*)GetValue("color_b").value.get();
-    int a = *(SCRIBBLE_NUM_REP*)GetValue("color_a").value.get();
+    float x = *(SCRIBBLE_FLOAT_REP*)variables[X_VAR_INDEX].second.value.get();
+    float y = *(SCRIBBLE_FLOAT_REP*)variables[Y_VAR_INDEX].second.value.get();
+    float width = *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get();
+    float height = *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get();
+    float rot = *(SCRIBBLE_FLOAT_REP*)variables[ROTATION_VAR_INDEX].second.value.get();
+    int r = *(SCRIBBLE_NUM_REP*)variables[COLORR_VAR_INDEX].second.value.get();
+    int g = *(SCRIBBLE_NUM_REP*)variables[COLORG_VAR_INDEX].second.value.get();
+    int b = *(SCRIBBLE_NUM_REP*)variables[COLORB_VAR_INDEX].second.value.get();
+    int a = *(SCRIBBLE_NUM_REP*)variables[COLORA_VAR_INDEX].second.value.get();
 
     if(isShape) {
         auto iconShape = dynamic_cast<sf::RectangleShape*>(icon.get());
