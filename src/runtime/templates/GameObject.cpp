@@ -77,6 +77,23 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         }
         
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};   
+    } else if(name == "setIcon") {
+        if(args.size() != 1) 
+            throw ScribbleErr{0, 0, "setIcon expected 1 arg: (iconPath: string)", ERR_TYPE::INVALID_FUN_CALL};
+        if(Utils::isMatrix(args[0]))
+            throw ScribbleErr{0, 0, "Expected singular value, got collection", ERR_TYPE::INVALID_FUN_CALL};
+        if(args[0].type != EVAL_RES_TYPE::String) 
+            throw ScribbleErr{0, 0, "Expected string arg", ERR_TYPE::INVALID_FUN_CALL};
+
+        string path = *(string*)args[0].value.get();
+
+        if(!loadedTexture.loadFromFile(path))
+            throw ScribbleErr{0, 0, "Unable to load " + path, ERR_TYPE::INVALID_FUN_CALL};
+
+        
+        icon = make_shared<sf::Sprite>(loadedTexture);
+        isShape = false;
+        return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
     }
 
     throw ScribbleErr{0, 0, "Function name not found for Object: '" + name + "'", ERR_TYPE::INVALID_FUN_CALL};

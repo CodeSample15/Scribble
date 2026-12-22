@@ -43,6 +43,7 @@ namespace TemplateObjects {
 
         SymbolTableValues variables;
         bool isShape; // whether this is an image or a shape (determines how icon should be casted when editing the icon's properties)
+        sf::Texture loadedTexture;
 
         // to make accessing certain variables quicker (O(1) instead of O(n) algorithm to find index of variable)
         size_t  X_VAR_INDEX, Y_VAR_INDEX, WIDTH_VAR_INDEX, HEIGHT_VAR_INDEX, ROTATION_VAR_INDEX, VISIBLE_VAR_INDEX,

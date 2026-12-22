@@ -4,7 +4,8 @@ float yvel = 0.0
 
 :START: {
     test.x = 30
-    test.setColor(235, 64, 52, "fe")
+    test.setIcon("test")
+    test.setColor(235, 64, 52)
 }
 
 :UPDATE: {
