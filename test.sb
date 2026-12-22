@@ -9,6 +9,8 @@ GameObject floor
     test.setColor(235, 64, 52)
 
     floor.setColor(0, 100, 0)
+    floor.x = 500
+    floor.y = 500
 }
 
 :UPDATE: {
@@ -17,7 +19,10 @@ GameObject floor
     }
 
     // collision detection
-    test.isTouching(floor)
+    if(test.isTouching(floor)) {
+        xvel = -xvel * 5
+        yvel = -yvel * 5
+    }
 
     // movement
     xvel += $JOY_X * $DTIME * 0.1
