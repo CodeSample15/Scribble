@@ -4,9 +4,9 @@ float yvel = 0.0
 
 :START: {
     test.x = 30
-    test.width = 1
-    test.height = 1
     test.setIcon("images/Stick_Figure.png")
+    test.width *= 0.3
+    test.height *= 0.3
 }
 
 :UPDATE: {

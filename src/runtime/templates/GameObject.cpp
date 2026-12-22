@@ -90,9 +90,14 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         if(!loadedTexture.loadFromFile(path))
             throw ScribbleErr{0, 0, "Unable to load " + path, ERR_TYPE::INVALID_FUN_CALL};
 
-        
-        icon = make_shared<sf::Sprite>(loadedTexture);
-        isShape = false;
+        // update the sprite to use the new loaded texture
+        if(isShape)
+            icon = make_shared<sf::Sprite>(loadedTexture);
+
+        // change sprite size to texture pixel size
+        *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get() = loadedTexture.getSize().x;
+        *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get() = loadedTexture.getSize().y;
+        isShape = false; // we're a sprite now, not a shape
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
     }
 
@@ -142,7 +147,7 @@ void TemplateObjects::GameObject::updateIcon() {
     } else {
         auto iconSprite = dynamic_cast<sf::Sprite*>(icon.get());
         iconSprite->setPosition({x, y});
-        iconSprite->setScale({width, height});
+        iconSprite->setScale({width/(float)loadedTexture.getSize().x, height/(float)loadedTexture.getSize().y});
         iconSprite->setColor(sf::Color(r, g, b, a));
         iconSprite->setRotation(sf::degrees(rot));
     }
