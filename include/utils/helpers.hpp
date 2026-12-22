@@ -20,7 +20,7 @@ namespace Utils {
     std::shared_ptr<void> newArrayOfShape(std::vector<int> shape, Interpreter::EVAL_RES_TYPE dtype);
     Interpreter::AnyValue valueFromArrayIndex(Interpreter::AnyValue arr, std::vector<int> index);
     std::pair<std::shared_ptr<void>, Interpreter::EVAL_RES_TYPE> castNumValue(double val, Interpreter::EVAL_RES_TYPE type1, Interpreter::EVAL_RES_TYPE type2);
-    double extractNumValue(Interpreter::AnyValue &val, std::shared_ptr<AST_Node> &node);
+    double extractNumValue(Interpreter::AnyValue &val, std::shared_ptr<AST_Node> node);
     void castAndAssign(Interpreter::AnyValue &val, double newVal, bool inPlace=false);
     void indexVariable(Interpreter::AnyValue* val, AST_Node* idx, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables, std::shared_ptr<Interpreter::SymbolTable> memTable);
     std::shared_ptr<Interpreter::SymbolTable> createMemTableFromArgs(std::shared_ptr<AST_Node> root, param_collection_t params, std::vector<Interpreter::AnyValue> args, bool forcePassByValue=false);

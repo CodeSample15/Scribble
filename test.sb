@@ -4,6 +4,7 @@ float yvel = 0.0
 
 :START: {
     test.x = 30
+    test.setColor(235, 64, 52, "fe")
 }
 
 :UPDATE: {
@@ -11,12 +12,19 @@ float yvel = 0.0
         return
     }
 
-    xvel *= 0.80
-    yvel *= 0.80
-    xvel += $JOY_X * $DTIME * 5
-    yvel -= $JOY_Y * $DTIME * 5
+    xvel += $JOY_X * $DTIME * 0.1
+    yvel -= $JOY_Y * $DTIME * 0.1
 
     test.x += xvel
     test.y += yvel
     test.draw()
+}
+
+[coroutine]
+func slowdown() {
+    while true {
+        xvel *= 0.65
+        yvel *= 0.65
+        :wait(0.001)
+    }
 }

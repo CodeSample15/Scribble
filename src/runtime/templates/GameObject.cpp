@@ -2,6 +2,7 @@
 
 #include "runtime/templates.hpp"
 #include "runtime/graphics.hpp"
+#include "utils/helpers.hpp"
 #include "debug.hpp"
 
 using namespace std;
@@ -58,8 +59,23 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         Graphics::drawObj(this);
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
     } else if(name == "setColor") {
-        if(args.size() < 3) throw ScribbleErr{0, 0, "setColor expected at least 3 args: (r, g, b, a=255)", ERR_TYPE::INVALID_FUN_CALL};
+        if(args.size() < 3 || args.size() > 4) throw ScribbleErr{0, 0, "setColor expected 3-4 args: (r, g, b, a=255)", ERR_TYPE::INVALID_FUN_CALL};
 
+        try {
+            int r = Utils::extractNumValue(args[0], nullptr);
+            int g = Utils::extractNumValue(args[1], nullptr);
+            int b = Utils::extractNumValue(args[2], nullptr);
+
+            if(args.size() > 3) {
+                int a = Utils::extractNumValue(args[3], nullptr);
+                setColor(r, g, b, a);
+            } else {
+                setColor(r, g, b);
+            }
+        } catch(ScribbleErr &e) {
+            throw ScribbleErr{0,0,"Incorrect vartype passed: "+e.msg,ERR_TYPE::INVALID_FUN_CALL};
+        }
+        
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};   
     }
 
