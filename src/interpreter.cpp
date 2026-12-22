@@ -293,7 +293,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // get reference to target variable
             AnyValue targetRef = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            if(targetRef.dimension.size() != 1 || targetRef.dimension[0] != 1)
+            if(isMatrix(targetRef))
                 throwScribbleError(root->children[1], "Cannot assign value to collection", ERR_TYPE::BAD_TYPE);
 
             // =, +=, -=, etc

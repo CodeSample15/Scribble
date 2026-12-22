@@ -18,9 +18,8 @@ bool Utils::isPrimitive(EVAL_RES_TYPE t) {
     return t == EVAL_RES_TYPE::Bool || t == EVAL_RES_TYPE::Float || t == EVAL_RES_TYPE::Num;
 }
 
-void Utils::checkSingleVal(AnyValue val, shared_ptr<AST_Node> &node) {
-    if(val.dimension.size() != 1 || val.dimension[0] != 1)
-        throwScribbleError(node, "Value is array", ERR_TYPE::BAD_TYPE);
+bool Utils::isMatrix(Interpreter::AnyValue &val) {
+    return val.dimension.size() != 1 || val.dimension[0] != 1;
 }
 
 shared_ptr<void> Utils::defaultValueFor(EVAL_RES_TYPE resType) {
@@ -147,7 +146,7 @@ pair<shared_ptr<void>, EVAL_RES_TYPE> Utils::castNumValue(double val, EVAL_RES_T
 
 double Utils::extractNumValue(AnyValue &val, shared_ptr<AST_Node> &node) {
     // Check if this is an array and if so, throw because we can't get a single value
-    if(val.dimension.size() != 1 || val.dimension[0] != 1)
+    if(isMatrix(val))
         throwScribbleError(node, "Expected value, got collection", ERR_TYPE::BAD_TYPE);
 
     switch(val.type) {
@@ -208,7 +207,7 @@ void Utils::indexVariable(AnyValue* val, AST_Node* idx, shared_ptr<vector<size_t
     *val = valueFromArrayIndex(*val, index);
 }
 
-shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root, vector<pair<EVAL_RES_TYPE, string>> params, vector<AnyValue> args, bool forcePassByValue) {
+shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root, param_collection_t params, vector<AnyValue> args, bool forcePassByValue) {
     // create stack / scope
     auto funMemTable = make_shared<SymbolTable>();
     funMemTable->parent = nullptr;
@@ -218,48 +217,52 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
         for(size_t i=0; i<args.size(); i++) {
             string name = params[i].second;
 
-            if(isPrimitive(params[i].first) && isPrimitive(args[i].type)) {
+            // check for matricies
+            if(params[i].first.second) {
+                if(!isMatrix(args[i]))
+                    throwScribbleError(root->children[1], "Expected collection, got single value", ERR_TYPE::INVALID_FUN_CALL);
+
+                if(forcePassByValue) {
+                    AnyValue copy;
+                    copy.dimension = args[i].dimension;
+                    copy.type = args[i].type;
+                    copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value);
+
+                    funMemTable->values.push_back({ name, copy });
+                } else {
+                    funMemTable->values.push_back({ name, args[i] });
+                }
+            }
+            else if(isPrimitive(params[i].first.first) && isPrimitive(args[i].type)) {
                 // convert the passed argument to a numerical value and then recast to target parameter type
                 double rawArg = extractNumValue(args[i], root);
 
                 // reassign type and automatically cast
-                args[i].type = params[i].first;
+                args[i].type = params[i].first.first;
                 castAndAssign(args[i], rawArg);
 
-                funMemTable->values.push_back({
-                    name,
-                    args[i]
-                });
+                funMemTable->values.push_back({ name, args[i] });
             }
-            else if(!isPrimitive(params[i].first) && !isPrimitive(args[i].type)) {
-                if(params[i].first == args[i].type) {
+            else if(!isPrimitive(params[i].first.first) && !isPrimitive(args[i].type)) {
+                if(params[i].first.first == args[i].type) {
                     // pass by reference
                     if(forcePassByValue) {
                         AnyValue copy;
                         copy.dimension = args[i].dimension;
                         copy.type = args[i].type;
+                        copy.value = duplicateValue(args[i].type, args[i].value);
 
-                        if(copy.dimension.size() == 1 && copy.dimension[0] == 1)
-                            copy.value = duplicateValue(args[i].type, args[i].value);
-                        else
-                            copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value);
-
-                        funMemTable->values.push_back({
-                            name,
-                            copy
-                        });
+                        // add the copied value to the stack
+                        funMemTable->values.push_back({ name, copy });
                     } else {
-                        funMemTable->values.push_back({
-                            name, 
-                            args[i]
-                        });
+                        funMemTable->values.push_back({ name, args[i] });
                     }
                 } else {
-                    throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
+                    throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first.first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
                 }
             }
             else {
-                throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
+                throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first.first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
             }
         }
     } else {
@@ -269,15 +272,17 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
     return funMemTable;
 }
 
-std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> Utils::getFuncParamsFromNode(std::shared_ptr<AST_Node> node) {
-    vector<pair<EVAL_RES_TYPE, string>> params;
+param_collection_t Utils::getFuncParamsFromNode(std::shared_ptr<AST_Node> node) {
+    param_collection_t params;
     for(auto &child : node->children) {
         if(child->type == NODE_TYPE::PARAMETERS) {
             for(size_t i=0; i<child->children.size()-1; i+=2) {
                 EVAL_RES_TYPE type = dtypeFromIdent(child->children[i]);
+                bool isArray = child->children[i]->children.size() > 0;
+
                 string name = child->children[i+1]->tok->lexeme;
                 
-                params.push_back({type, name});
+                params.push_back({{type, isArray}, name});
             }
 
             break;

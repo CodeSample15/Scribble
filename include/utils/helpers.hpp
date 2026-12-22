@@ -5,12 +5,15 @@
 #include "interpreter.hpp"
 #include "err.hpp"
 
+// the bool is to indicate whether or not the parameter is an array
+#define param_collection_t std::vector<std::pair<std::pair<Interpreter::EVAL_RES_TYPE, bool>, std::string>>
+
 //TODO: organize this mess
 namespace Utils {
     // Interpreter helper functions:
     void checkForAllowedDtype(Interpreter::AnyValue val, std::vector<Interpreter::EVAL_RES_TYPE> dtypes, std::shared_ptr<AST_Node> &node);
     bool isPrimitive(Interpreter::EVAL_RES_TYPE t); // returns true if the passed type is a primitive type
-    void checkSingleVal(Interpreter::AnyValue val, std::shared_ptr<AST_Node> &node);
+    bool isMatrix(Interpreter::AnyValue &val);
     std::shared_ptr<void> defaultValueFor(Interpreter::EVAL_RES_TYPE);
     std::shared_ptr<void> duplicateValue(Interpreter::EVAL_RES_TYPE, std::shared_ptr<void>);
     std::shared_ptr<void> duplicateMatrix(std::vector<int> shape, Interpreter::EVAL_RES_TYPE dtype, std::shared_ptr<void> val);
@@ -20,8 +23,8 @@ namespace Utils {
     double extractNumValue(Interpreter::AnyValue &val, std::shared_ptr<AST_Node> &node);
     void castAndAssign(Interpreter::AnyValue &val, double newVal, bool inPlace=false);
     void indexVariable(Interpreter::AnyValue* val, AST_Node* idx, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables, std::shared_ptr<Interpreter::SymbolTable> memTable);
-    std::shared_ptr<Interpreter::SymbolTable> createMemTableFromArgs(std::shared_ptr<AST_Node> root, std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> params, std::vector<Interpreter::AnyValue> args, bool forcePassByValue=false);
-    std::vector<std::pair<Interpreter::EVAL_RES_TYPE, std::string>> getFuncParamsFromNode(std::shared_ptr<AST_Node> node);
+    std::shared_ptr<Interpreter::SymbolTable> createMemTableFromArgs(std::shared_ptr<AST_Node> root, param_collection_t params, std::vector<Interpreter::AnyValue> args, bool forcePassByValue=false);
+    param_collection_t getFuncParamsFromNode(std::shared_ptr<AST_Node> node);
     Interpreter::EVAL_RES_TYPE dtypeFromIdent(std::shared_ptr<AST_Node> node);
 
     void throwScribbleError(std::shared_ptr<AST_Node> node, std::string message, ERR_TYPE type, std::shared_ptr<ScribbleErr> parent=nullptr);
