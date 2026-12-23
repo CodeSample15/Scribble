@@ -58,7 +58,8 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         
         Graphics::drawObj(this);
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
-    } else if(name == "setColor") {
+    } 
+    else if(name == "setColor") {
         if(args.size() < 3 || args.size() > 4) throw ScribbleErr{0, 0, "setColor expected 3-4 args: (r, g, b, a=255)", ERR_TYPE::INVALID_FUN_CALL};
 
         try {
@@ -77,7 +78,8 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         }
         
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};   
-    } else if(name == "setIcon") {
+    } 
+    else if(name == "setIcon") {
         if(args.size() != 1) 
             throw ScribbleErr{0, 0, "setIcon expected 1 arg: (iconPath: string)", ERR_TYPE::INVALID_FUN_CALL};
         if(Utils::isMatrix(args[0]))
@@ -99,7 +101,8 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get() = loadedTexture.getSize().y;
         isShape = false; // we're a sprite now, not a shape
         return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
-    } else if(name == "isTouching") {
+    } 
+    else if(name == "isTouching") {
         if(args.size() != 1)
             throw ScribbleErr{0, 0, "isTouching expected 1 arg: (iconPath: GameObject)", ERR_TYPE::INVALID_FUN_CALL};
         if(Utils::isMatrix(args[0]))
@@ -129,6 +132,21 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
             touching = true;
 
         return AnyValue{{1}, make_shared<bool>(touching), EVAL_RES_TYPE::Bool};
+    } 
+    else if(name == "setPointCount") {
+        if(args.size() != 1)
+            throw ScribbleErr{0, 0, "isTouching expected 1 arg: (iconPath: num)", ERR_TYPE::INVALID_FUN_CALL};
+
+        int numPoints;
+        try {
+            numPoints = Utils::extractNumValue(args[0], nullptr);
+        } catch(ScribbleErr &e) {
+            throw ScribbleErr{0,0,"Incorrect vartype passed: "+e.msg,ERR_TYPE::INVALID_FUN_CALL};
+        }
+
+        if(!isShape) {
+            // icon = 
+        }
     }
 
     throw ScribbleErr{0, 0, "Function name not found for Object: '" + name + "'", ERR_TYPE::INVALID_FUN_CALL};

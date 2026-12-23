@@ -37,8 +37,8 @@ GameObject floor
 [coroutine]
 func slowdown() {
     while true {
-        xvel *= 0.65
-        yvel *= 0.65
+        xvel *= 0.7
+        yvel *= 0.7
         :wait(0.001)
     }
 }
