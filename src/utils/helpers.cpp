@@ -144,7 +144,7 @@ pair<shared_ptr<void>, EVAL_RES_TYPE> Utils::castNumValue(double val, EVAL_RES_T
     return {make_shared<SCRIBBLE_FLOAT_REP>((SCRIBBLE_FLOAT_REP)val), EVAL_RES_TYPE::Float};
 }
 
-double Utils::extractNumValue(AnyValue &val, shared_ptr<AST_Node> &node) {
+double Utils::extractNumValue(AnyValue &val, shared_ptr<AST_Node> node) {
     // Check if this is an array and if so, throw because we can't get a single value
     if(isMatrix(val))
         throwScribbleError(node, "Expected value, got collection", ERR_TYPE::BAD_TYPE);

@@ -31,8 +31,23 @@ namespace TemplateObjects {
 
         std::shared_ptr<sf::Drawable> icon;
     private:
+        template<typename T>
+        size_t newVariable(std::string name, Interpreter::EVAL_RES_TYPE type, T value) {
+            variables.push_back({name, Interpreter::AnyValue{
+                {1},
+                std::make_shared<T>(value),
+                type
+            }});
+            return variables.size()-1;
+        }
+
         SymbolTableValues variables;
         bool isShape; // whether this is an image or a shape (determines how icon should be casted when editing the icon's properties)
+        sf::Texture loadedTexture;
+
+        // to make accessing certain variables quicker (O(1) instead of O(n) algorithm to find index of variable)
+        size_t  X_VAR_INDEX, Y_VAR_INDEX, WIDTH_VAR_INDEX, HEIGHT_VAR_INDEX, ROTATION_VAR_INDEX, VISIBLE_VAR_INDEX,
+                COLORR_VAR_INDEX, COLORG_VAR_INDEX, COLORB_VAR_INDEX, COLORA_VAR_INDEX;
     };
 
     // User defined object (similar to "class" in C++)

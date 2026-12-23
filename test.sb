@@ -1,30 +1,44 @@
+GameObject test
+float xvel = 0.0
+float yvel = 0.0
+
+GameObject floor
+
 :START: {
-    num[2,2] test
-    test[0,1] = 2
-    acceptsArray(test[0])
-    acceptsArray(test[1])
+    test.x = 30
+    test.setColor(235, 64, 52)
 
-    changesArray(test[0])
-    changesArray(test[1])
-    acceptsArray(test[0])
-    acceptsArray(test[1])
-
-    :async("acceptsArray", test[0])
-    :async("acceptsArray", test[1])
-
-    :async("changesArray", test[0])
-    :wait(3)
-    acceptsArray(test[0])
+    floor.setColor(0, 100, 0)
+    floor.x = 500
+    floor.y = 500
 }
 
 :UPDATE: {
-    return
+    if $BTN_ESC {
+        return
+    }
+
+    // collision detection
+    if(test.isTouching(floor)) {
+        xvel = -xvel * 5
+        yvel = -yvel * 5
+    }
+
+    // movement
+    xvel += $JOY_X * $DTIME * 0.1
+    yvel -= $JOY_Y * $DTIME * 0.1
+
+    test.x += xvel * $DTIME * 10
+    test.y += yvel * $DTIME * 10
+    test.draw()
+    floor.draw()
 }
 
-func acceptsArray(num[] arr) {
-    :print(arr[0] + ", " + arr[1])
-}
-
-func changesArray(num[] arr) {
-    arr[0] += 1
+[coroutine]
+func slowdown() {
+    while true {
+        xvel *= 0.7
+        yvel *= 0.7
+        :wait(0.001)
+    }
 }

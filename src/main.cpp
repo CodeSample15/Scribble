@@ -19,13 +19,15 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    vector<Token> tokens = lex(input);
+    vector<Token> tokens;
     try {
         cout << "Lexing..." << endl;
+        tokens = lex(input);
         lex_strip(tokens);
         print_tokens(tokens);
     } catch (ScribbleErr e) {
         PrintSErrMessage(e, input);
+        return 0;
     }
 
     cout << endl;
