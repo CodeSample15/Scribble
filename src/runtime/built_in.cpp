@@ -8,6 +8,7 @@
 #include "err.hpp"
 #include "debug.hpp"
 
+#define PI 3.141592
 #define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
 
 using namespace std;
@@ -21,6 +22,15 @@ AnyValue BI_fun_shape(vector<AnyValue>);
 AnyValue BI_fun_len(vector<AnyValue>);
 AnyValue BI_fun_wait(vector<AnyValue>);
 AnyValue BI_fun_async(vector<AnyValue>);
+
+AnyValue BI_fun_sqrt(vector<AnyValue>);
+AnyValue BI_fun_ceil(vector<AnyValue>);
+AnyValue BI_fun_cos(vector<AnyValue>);
+AnyValue BI_fun_sin(vector<AnyValue>);
+AnyValue BI_fun_tan(vector<AnyValue>);
+AnyValue BI_fun_abs(vector<AnyValue>);
+
+AnyValue BI_fun_drawLine(vector<AnyValue>);
 
 static chrono::steady_clock::time_point LastFrameTime;
 static bool RanFirstFrame = false;
@@ -53,6 +63,15 @@ void BuiltIn::init(SymbolTableValues &memory, PreMadeFunctions &funcs) {
     funcs.insert({LEN_FUNC_NAME, BI_fun_len});
     funcs.insert({WAIT_FUNC_NAME, BI_fun_wait});
     funcs.insert({ASYNC_FUNC_NAME, BI_fun_async});
+
+    funcs.insert({SQRT_FUNC_NAME, BI_fun_sqrt});
+    funcs.insert({CEIL_FUNC_NAME, BI_fun_ceil});
+    funcs.insert({COS_FUNC_NAME, BI_fun_cos});
+    funcs.insert({SIN_FUNC_NAME, BI_fun_sin});
+    funcs.insert({TAN_FUNC_NAME, BI_fun_tan});
+    funcs.insert({ABS_FUNC_NAME, BI_fun_abs});
+
+    funcs.insert({LINE_FUNC_NAME, BI_fun_drawLine});
 }
 
 void BuiltIn::assignThreadManager(Concurrent::ThreadManager* tmanager) {
@@ -200,6 +219,102 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
     return NOVALUE;
 }
 
+AnyValue BI_fun_sqrt(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(sqrt(val)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_ceil(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(ceil(val)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_cos(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(cos(val * PI / 180)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_sin(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(sin(val * PI / 180)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_tan(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(tan(val * PI / 180)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_abs(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(abs(val)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_drawLine(vector<AnyValue> args) {
+    Utils::ASSERT_MAIN_THREAD("drawLine");
+
+    if(args.size() != 4)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 4", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double x1 = Utils::extractNumValue(args[0], nullptr);
+        double y1 = Utils::extractNumValue(args[1], nullptr);
+        double x2 = Utils::extractNumValue(args[2], nullptr);
+        double y2 = Utils::extractNumValue(args[3], nullptr);
+    
+        Graphics::drawLine(x1, y1, x2, y2);
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
 
 // define helper functions
 void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyValue> &args) {

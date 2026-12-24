@@ -21,6 +21,16 @@ void Graphics::drawObj(TemplateObjects::GameObject* obj) {
     windowPtr->draw(*obj->icon);
 }
 
+void Graphics::drawLine(double x1, double y1, double x2, double y2) {
+    if(windowPtr == nullptr) return;
+    std::array line = {
+        sf::Vertex{sf::Vector2f(x1, y1)},
+        sf::Vertex{sf::Vector2f(x2, y2)}
+    };
+
+    windowPtr->draw(line.data(), line.size(), sf::PrimitiveType::Lines);
+}
+
 void Graphics::renderScreen() {
     if(windowPtr == nullptr) return;
     windowPtr->display();

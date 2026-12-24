@@ -30,6 +30,8 @@ GameObject floor
 
     test.x += xvel * $DTIME * 10
     test.y += yvel * $DTIME * 10
+
+    :drawLine(0, 200, 500, 200)
     test.draw()
     floor.draw()
 }

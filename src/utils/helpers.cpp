@@ -5,6 +5,11 @@
 using namespace Interpreter;
 using namespace std;
 
+void Utils::ASSERT_MAIN_THREAD(string funcName) {
+    if(Interpreter::MainThreadID != nullptr && *Interpreter::MainThreadID != this_thread::get_id()) \
+        throw ScribbleErr{0, 0, "Function '" + funcName + "' can only be called from main thread", ERR_TYPE::ILLEGAL_CALL};
+}
+
 void Utils::checkForAllowedDtype(AnyValue val, vector<EVAL_RES_TYPE> dtypes, shared_ptr<AST_Node> &node) {
     for(EVAL_RES_TYPE &t : dtypes) {
         if(val.type == t) return;
