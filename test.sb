@@ -11,6 +11,8 @@ GameObject floor
     floor.setColor(0, 100, 0)
     floor.x = 500
     floor.y = 500
+
+    :print(""+makePrefab().runFunction())
 }
 
 :UPDATE: {
@@ -42,5 +44,19 @@ func slowdown() {
         xvel *= 0.7
         yvel *= 0.7
         :wait(0.001)
+    }
+}
+
+func makePrefab() {
+    test one
+    one.x = 1
+    return one
+}
+
+prefab test {
+    num x = 5
+
+    func runFunction() {
+        return 3
     }
 }
