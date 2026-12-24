@@ -13,7 +13,6 @@ using namespace Interpreter;
 using namespace Utils;
 using namespace std;
 
-vector<SharedSymbol> Interpreter::GlobalValues;
 SymbolTableValues Interpreter::BuiltInVariables;
 
 shared_ptr<bool> Interpreter::ThreadStopFlag = nullptr;
@@ -51,7 +50,7 @@ void Interpreter::InitRuntime() {
 
 AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable) {
     if(ThreadStopFlag != nullptr && *ThreadStopFlag) 
-        return AnyValue{{}, nullptr, EVAL_RES_TYPE::RETURN};
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::RETURN};
 
     if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) 
         return *returnContext;

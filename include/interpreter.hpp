@@ -33,15 +33,10 @@ namespace Interpreter {
     };
 
     struct AnyValue {
-        std::vector<int>      dimension;
-        std::shared_ptr<void> value;
-        EVAL_RES_TYPE         type;
-    };
-
-    struct SharedSymbol {
-        AnyValue                    value;
-        std::string                 name;
-        std::shared_ptr<std::mutex> symbol_mutex;
+        std::vector<int>            dimension;
+        std::shared_ptr<void>       value;
+        std::shared_ptr<std::mutex> mu;
+        EVAL_RES_TYPE               type;
     };
 
     struct SymbolTable {
@@ -49,7 +44,6 @@ namespace Interpreter {
         SymbolTableValues            values;
     };
 
-    extern std::vector<SharedSymbol> GlobalValues;
     extern SymbolTableValues BuiltInVariables;
 
     // Multithreading context variables
