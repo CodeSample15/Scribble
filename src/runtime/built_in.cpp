@@ -1,6 +1,7 @@
 #include <thread>
 #include <memory>
 #include <chrono>
+#include <random>
 
 #include "runtime/built_in.hpp"
 #include "runtime/graphics.hpp"
@@ -25,10 +26,15 @@ AnyValue BI_fun_async(vector<AnyValue>);
 
 AnyValue BI_fun_sqrt(vector<AnyValue>);
 AnyValue BI_fun_ceil(vector<AnyValue>);
+AnyValue BI_fun_floor(vector<AnyValue>);
+AnyValue BI_fun_round(vector<AnyValue>);
 AnyValue BI_fun_cos(vector<AnyValue>);
 AnyValue BI_fun_sin(vector<AnyValue>);
 AnyValue BI_fun_tan(vector<AnyValue>);
 AnyValue BI_fun_abs(vector<AnyValue>);
+
+AnyValue BI_fun_rand(vector<AnyValue>);
+AnyValue BI_fun_rand_range(vector<AnyValue>);
 
 AnyValue BI_fun_drawLine(vector<AnyValue>);
 
@@ -66,10 +72,15 @@ void BuiltIn::init(SymbolTableValues &memory, PreMadeFunctions &funcs) {
 
     funcs.insert({SQRT_FUNC_NAME, BI_fun_sqrt});
     funcs.insert({CEIL_FUNC_NAME, BI_fun_ceil});
+    funcs.insert({FLOOR_FUNC_NAME, BI_fun_floor});
+    funcs.insert({ROUND_FUNC_NAME, BI_fun_round});
     funcs.insert({COS_FUNC_NAME, BI_fun_cos});
     funcs.insert({SIN_FUNC_NAME, BI_fun_sin});
     funcs.insert({TAN_FUNC_NAME, BI_fun_tan});
     funcs.insert({ABS_FUNC_NAME, BI_fun_abs});
+
+    funcs.insert({RAND_FUNC_NAME, BI_fun_rand});
+    funcs.insert({RAND_RANGE_FUNC_NAME, BI_fun_rand_range});
 
     funcs.insert({LINE_FUNC_NAME, BI_fun_drawLine});
 }
@@ -245,6 +256,32 @@ AnyValue BI_fun_ceil(vector<AnyValue> args) {
     return NOVALUE;
 }
 
+AnyValue BI_fun_floor(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(floor(val)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_round(vector<AnyValue> args) {
+    if(args.size()!=1)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
+
+    try {
+        double val = Utils::extractNumValue(args[0], nullptr);
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(round(val)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
 AnyValue BI_fun_cos(vector<AnyValue> args) {
     if(args.size()!=1)
         throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 1", ERR_TYPE::INVALID_FUN_CALL};
@@ -291,6 +328,33 @@ AnyValue BI_fun_abs(vector<AnyValue> args) {
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
         return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(abs(val)), EVAL_RES_TYPE::Float};
+    } catch(ScribbleErr &err) {
+        throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
+    }
+    return NOVALUE;
+}
+
+AnyValue BI_fun_rand(vector<AnyValue> args) {
+    if(args.size()!=0)
+        throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected 0", ERR_TYPE::INVALID_FUN_CALL};
+
+    static thread_local std::mt19937 generator;
+    std::uniform_real_distribution<SCRIBBLE_FLOAT_REP> distribution(0,1);
+
+    return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(distribution(generator)), EVAL_RES_TYPE::Float};
+}
+
+AnyValue BI_fun_rand_range(vector<AnyValue> args) {
+    assert_arg_types(RAND_RANGE_FUNC_NAME, {EVAL_RES_TYPE::Num, EVAL_RES_TYPE::Num}, args);
+
+    try {
+        SCRIBBLE_NUM_REP min = Utils::extractNumValue(args[0], nullptr);
+        SCRIBBLE_NUM_REP max = Utils::extractNumValue(args[1], nullptr);
+
+        static thread_local std::mt19937 generator;
+        std::uniform_int_distribution<SCRIBBLE_NUM_REP> distribution(min,max);
+
+        return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(distribution(generator)), EVAL_RES_TYPE::Num};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
