@@ -1,0 +1,23 @@
+// testing to make sure functions can return prefabs by reference
+
+:START: {
+    :print(""+makePrefab().runFunction())
+}
+
+:UPDATE: {
+    return
+}
+
+func makePrefab() {
+    test one
+    one.x = 1
+    return one
+}
+
+prefab test {
+    num x = 5
+
+    func runFunction() {
+        return x
+    }
+}
