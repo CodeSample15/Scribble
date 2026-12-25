@@ -57,6 +57,6 @@ prefab test {
     num x = 5
 
     func runFunction() {
-        return 3
+        return x
     }
 }

@@ -61,7 +61,11 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
 
     // execute the function
     MutexPtrVec ownedLocksTmp;
-    return eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+    eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+
+    // we need to return the value stored in the return context since the eval statement above runs a body. Bodies don't return anything, but they do set the
+    // return context if `return` is called.
+    return *funcReturnCtx;
 }
 
 AnyValue TemplateObjects::Prefab::GetValue(string name) {
