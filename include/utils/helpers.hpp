@@ -25,7 +25,7 @@ namespace Utils {
     std::pair<std::shared_ptr<void>, Interpreter::EVAL_RES_TYPE> castNumValue(double val, Interpreter::EVAL_RES_TYPE type1, Interpreter::EVAL_RES_TYPE type2);
     double extractNumValue(Interpreter::AnyValue &val, std::shared_ptr<AST_Node> node);
     void castAndAssign(Interpreter::AnyValue &val, double newVal, bool inPlace=false);
-    void indexVariable(Interpreter::AnyValue* val, AST_Node* idx, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables, std::shared_ptr<Interpreter::SymbolTable> memTable);
+    void indexVariable(Interpreter::AnyValue* val, AST_Node* idx, MutexPtrVec &ownedLocks, std::shared_ptr<Interpreter::SymbolTable> memTable);
     std::shared_ptr<Interpreter::SymbolTable> createMemTableFromArgs(std::shared_ptr<AST_Node> root, param_collection_t params, std::vector<Interpreter::AnyValue> args, bool forcePassByValue=false);
     param_collection_t getFuncParamsFromNode(std::shared_ptr<AST_Node> node);
     Interpreter::EVAL_RES_TYPE dtypeFromIdent(std::shared_ptr<AST_Node> node);

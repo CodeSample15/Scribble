@@ -20,6 +20,7 @@ shared_ptr<thread::id> Interpreter::MainThreadID = nullptr;
 
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
 shared_ptr<AST_Node> Interpreter::UpdateFunction = nullptr;
+SymbolTableValues Interpreter::GlobalMemory;
 UserDefinedFuncMap Interpreter::Functions;
 PreMadeFunctions Interpreter::BuiltInFunctions;
 unordered_map<string, EVAL_RES_TYPE> Interpreter::ValidDTypes;
@@ -29,6 +30,7 @@ static vector<shared_ptr<AST_Node>> CoroutineFunctions;
 
 // Helper functions
 shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent);
+void clearLocks(MutexPtrVec &locks);
 
 void Interpreter::InitRuntime() {
     StartFunction = nullptr;
@@ -48,7 +50,7 @@ void Interpreter::InitRuntime() {
     BuiltIn::init(BuiltInVariables, BuiltInFunctions);
 }
 
-AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, vector<shared_ptr<mutex>> ownedLocks, shared_ptr<SymbolTable> memTable) {
+AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     if(ThreadStopFlag != nullptr && *ThreadStopFlag) 
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::RETURN};
 
@@ -64,7 +66,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             for(auto& node : root.get()->children) {
                 // temporary array to keep track of global variables owned by the global variable space
-                vector<shared_ptr<mutex>> ownedLocksTmp;
+                MutexPtrVec ownedLocksTmp;
 
                 try {
                     eval(node, nullptr, ownedLocksTmp, memTable);
@@ -76,8 +78,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 }
 
                 // clear locks on owned global variables
-                for(auto& lock : ownedLocksTmp)
-                    lock->unlock();
+                clearLocks(ownedLocksTmp);
             }
             
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
@@ -95,7 +96,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             tmanager.start();
 
             // Run start function before anything else
-            eval(StartFunction->children[0], make_shared<AnyValue>(), {}, newScopeWithParent(memTable));
+            eval(StartFunction->children[0], make_shared<AnyValue>(), ownedLocks, newScopeWithParent(memTable));
 
             // Start coroutines, if any
             vector<thread> runningCoroutines;
@@ -107,7 +108,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable] {
                     // run the body node in the function declaration
                     try {
-                        eval(cr->children[cr->children.size()-1], routineReturnCtx, {}, routineMemTable);
+                        MutexPtrVec ownedLocksTmp;
+                        eval(cr->children[cr->children.size()-1], routineReturnCtx, ownedLocksTmp, routineMemTable);
                     } catch(ScribbleErr &e) {
                         logErr("Coroutine '" + routineName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
                         string emptySrc = "";
@@ -128,7 +130,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 Graphics::clearScreen();
 
                 try {
-                    eval(UpdateFunction->children[0], updateFunctionReturnCtx, {}, newScopeWithParent(memTable));
+                    eval(UpdateFunction->children[0], updateFunctionReturnCtx, ownedLocks, newScopeWithParent(memTable));
                 } catch(ScribbleErr &e) {
                     err = make_shared<ScribbleErr>(e);
                     break;
@@ -248,17 +250,19 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     checkForAllowedDtype(val, {dtype}, root->children[i]);
                 } 
                 else {
-                    // No user specified starting value, use default
+                    bool needsLock = returnContext==nullptr && dtype != EVAL_RES_TYPE::GameObject;
+
+                    // No user specified starting value, use default (or template if it's a prefab)
                     if(dtype == EVAL_RES_TYPE::Prefab)
                         val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(root->children[0]->tok->lexeme), nullptr, dtype};
                     else
-                        val = AnyValue{{1}, defaultValueFor(dtype), nullptr, dtype};
+                        val = AnyValue{{1}, defaultValueFor(dtype), needsLock ? make_shared<mutex>() : nullptr, dtype};
                 }
             } else {
                 // TODO: allow arrays to be assigned by literals somehow
                 if(i < root->children.size()) {
                     if(autoArr) {
-                        // get the assigned value or the default vale for the new variable
+                        // get the assigned value or the default value for the new variable
                         val = eval(root->children[i], returnContext, ownedLocks, memTable);
                         checkForAllowedDtype(val, {dtype}, root->children[i]);
                     } else {
@@ -271,21 +275,20 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
                 // create a new array of {val.dimension} dimension
                 val.type = dtype;
-                val.value = newArrayOfShape(val.dimension, dtype);
+                val.value = newArrayOfShape(val.dimension, dtype, returnContext == nullptr);
             }
 
             for(auto &ident : idents) {
                 AnyValue tmp;
                 tmp.dimension = val.dimension;
                 tmp.type = val.type;
+                tmp.mu = val.mu == nullptr ? nullptr : make_shared<mutex>();
                 tmp.value = arr ? val.value : duplicateValue(val.type, val.value);
 
-                if(returnContext == nullptr) {
-                    // global variable, add a lock to
-                    GlobalValues.push_back({tmp, ident, make_shared<mutex>()});
-                }
+                if(returnContext == nullptr)
+                    GlobalMemory.push_back({ident, tmp}); // we're in a global space, add to the global memory vector
                 else
-                    memTable->values.emplace_back(pair<string, AnyValue>{ident, tmp});
+                    memTable->values.emplace_back(pair<string, AnyValue>{ident, tmp});  // we're in regular space, add to the regular memory vector
             }
             break;
         }
@@ -296,7 +299,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 throwScribbleError(root->children[1], "Built in variables are read only", ERR_TYPE::BAD_ASSIGNMENT);
 
             // get reference to target variable
-            AnyValue targetRef = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            AnyValue targetRef = eval(root->children[0], returnContext, ownedLocks, memTable);
             if(isMatrix(targetRef))
                 throwScribbleError(root->children[1], "Cannot assign value to collection", ERR_TYPE::BAD_TYPE);
 
@@ -304,7 +307,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             TOK_TYPE assignOp = root->children[1]->tok->type;
 
             // evaluate new value
-            AnyValue assignValue = eval(root->children[2], returnContext, ownedGlobalVariables, memTable);
+            AnyValue assignValue = eval(root->children[2], returnContext, ownedLocks, memTable);
 
             // assign value
             if(isPrimitive(targetRef.type) && isPrimitive(assignValue.type)) {
@@ -358,7 +361,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 if(var.first == ident) {
                     // acquire read lock to make a duplicate value of the built in variable
                     shared_lock lk(BuiltIn::BuiltInVarMut);
-                    return AnyValue{var.second.dimension, Utils::duplicateValue(var.second.type, var.second.value), var.second.type};
+                    return AnyValue{var.second.dimension, Utils::duplicateValue(var.second.type, var.second.value), nullptr, var.second.type};
                 }
             }
 
@@ -371,7 +374,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // function calls can represent a value, check to see if this is a function call
             if(root->children[0]->type == NODE_TYPE::FUNCTION_CALL || root->children[0]->type == NODE_TYPE::BUILT_IN_FUNCTION_CALL) {
-                foundValue = make_shared<AnyValue>(eval(root->children[0], returnContext, ownedGlobalVariables, memTable));
+                foundValue = make_shared<AnyValue>(eval(root->children[0], returnContext, ownedLocks, memTable));
             } else {
                 // get the name of the variable to search memory for
                 string ident = root->children[0]->tok->lexeme;
@@ -390,19 +393,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     memTablePtr = memTablePtr->parent;
                 }
 
-                if(foundValue == nullptr && ownedGlobalVariables != nullptr) {
+                if(foundValue == nullptr) {
                     // search global memory
-                    for(size_t i=0; i<GlobalValues.size(); i++) {
-                        if(GlobalValues[i].name == ident) {
-                            // check if we already own this global variable (prevent deadlock when locking)
-                            if(find(ownedGlobalVariables->begin(), ownedGlobalVariables->end(), i) == ownedGlobalVariables->end()) {
-                                // we do not own this already, time to lock it down
-                                GlobalValues[i].symbol_mutex->lock();
-                                ownedGlobalVariables->push_back(i);
-                            }
-                            
-                            // return value (at this point everything should be thread safe)
-                            return GlobalValues[i].value;
+                    for(size_t i=0; i<GlobalMemory.size(); i++) {
+                        if(GlobalMemory[i].first == ident) {
+                            foundValue = make_shared<AnyValue>(GlobalMemory[i].second);
+                            break;
                         }
                     }
                 } 
@@ -417,9 +413,20 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             // index variable if one is provided
             if(root->children.size() > 1 && root->children[1]->type == NODE_TYPE::ARR_INDEX) {
                 try {
-                    indexVariable(foundValue.get(), root->children[1].get(), ownedGlobalVariables, memTable);
+                    indexVariable(foundValue.get(), root->children[1].get(), ownedLocks, memTable);
                 } catch(ScribbleErr &e) {
                     throwScribbleError(root->children[0], e.msg, e.type);
+                }
+            }
+
+            // figure out if we need to lock anything
+            // check if this variable is even protected (could be something like a gameobject or sprite that doesn't have a global lock)
+            if(foundValue != nullptr && foundValue->mu != nullptr) {
+                // check if we already own this global variable (prevent deadlock when locking)
+                if(find(ownedLocks.begin(), ownedLocks.end(), foundValue->mu) == ownedLocks.end()) {
+                    // we do not own this already, time to lock it down
+                    foundValue->mu->lock();
+                    ownedLocks.push_back(foundValue->mu);
                 }
             }
 
@@ -431,7 +438,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
         case NODE_TYPE::CHAIN: {
             // Evaluate first node in the chain
-            AnyValue tmp = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            AnyValue tmp = eval(root->children[0], returnContext, ownedLocks, memTable);
 
             for(size_t i=1; i < root->children.size(); i++) {
                 // in order for the next node in the chain to access something in tmp, tmp must be something that can be accessed via `.`
@@ -451,7 +458,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     vector<AnyValue> args;
                     if(funCall->children.size() > 1) {
                         for(auto &a : funCall->children[1]->children) {
-                            args.emplace_back(eval(a, returnContext, ownedGlobalVariables, memTable));
+                            args.emplace_back(eval(a, returnContext, ownedLocks, memTable));
                         }
                     }
 
@@ -478,7 +485,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 // Check for variable index
                 if(varRef->children.size() > 1 && varRef->children[1]->type == NODE_TYPE::ARR_INDEX) {
                     try {
-                        indexVariable(&tmp, root->children[1].get(), ownedGlobalVariables, memTable);
+                        indexVariable(&tmp, root->children[1].get(), ownedLocks, memTable);
                     } catch(ScribbleErr &e) {
                         throwScribbleError(root->children[0], e.msg, e.type);
                     }
@@ -501,12 +508,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) 
                     return *returnContext;
 
-                auto ownedVariables = make_shared<vector<size_t>>();
-                eval(node, returnContext, ownedVariables, memTable);
+                MutexPtrVec ownedLocksTmp;
+                eval(node, returnContext, ownedLocksTmp, memTable);
 
                 // clear locks on any global variables claimed by this line
-                for(auto &i : *ownedVariables)
-                    GlobalValues[i].symbol_mutex->unlock();
+                clearLocks(ownedLocksTmp);
             }
             break;
 
@@ -516,23 +522,23 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     case NODE_TYPE::BRANCH_IF:
                     case NODE_TYPE::BRANCH_ELSE_IF: {
                         // make a new owned variables array since this evaluation is considered a "separate" line
-                        auto ownedVariables = make_shared<vector<size_t>>();
-                        AnyValue e = eval(b->children[0], returnContext, ownedVariables, memTable);
+                        MutexPtrVec ownedLocksTmp;
+                        AnyValue e = eval(b->children[0], returnContext, ownedLocksTmp, memTable);
+                        double t = extractNumValue(e, b->children[0]);
 
                         // unlock since we no longer own the variables
-                        for(auto &i : *ownedVariables)
-                            GlobalValues[i].symbol_mutex->unlock();
+                        clearLocks(ownedLocksTmp);
 
-                        double t = extractNumValue(e, b->children[0]);
                         if(t != 0) {
-                            eval(b->children[1], returnContext, ownedGlobalVariables, newScopeWithParent(memTable));
+                            // execute body of the branch
+                            eval(b->children[1], returnContext, ownedLocksTmp, newScopeWithParent(memTable));
                             return AnyValue{};
                         }
                         
                         break;
                     }
                     case NODE_TYPE::BRANCH_ELSE:
-                        eval(b->children[0], returnContext, ownedGlobalVariables, newScopeWithParent(memTable));
+                        eval(b->children[0], returnContext, ownedLocks, newScopeWithParent(memTable));
                         return AnyValue{};
                     default:
                         log("Interpreter: Unexpected node in branch -> '" + AST_node_type_to_string(b->type) + "'");
@@ -543,8 +549,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
         case NODE_TYPE::LOOP_REPEAT: {
             // evaluate the number of times that we need to loop
-            AnyValue v = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            AnyValue v = eval(root->children[0], returnContext, ownedLocks, memTable);
             size_t times = (size_t)max(0.0, extractNumValue(v, root->children[0]));
+            clearLocks(ownedLocks);
 
             auto functionScope = newScopeWithParent(memTable);
 
@@ -559,17 +566,13 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 // add the counter variable to the function scope
                 functionScope->values.push_back({
                     counterName, 
-                    AnyValue{
-                        {1}, 
-                        counterVar, 
-                        nullptr,
-                        EVAL_RES_TYPE::Num}
+                    AnyValue{ {1}, counterVar, nullptr, EVAL_RES_TYPE::Num }
                 });
             }
 
             // evaluate body of statement in a for loop
             for(size_t i=0; i<times; i++) {
-                eval(root->children[childIndex], returnContext, ownedGlobalVariables, functionScope);
+                eval(root->children[childIndex], returnContext, ownedLocks, functionScope);
 
                 // if a counter variable was declared, auto increment it here
                 if(counterVar != nullptr)
@@ -585,22 +588,20 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             auto ownedVariables = make_shared<vector<size_t>>();
 
             // eval conditional and clear all locked global variables after
-            AnyValue v = eval(root->children[0], returnContext, ownedVariables, memTable);
-            for(auto &i : *ownedVariables) GlobalValues[i].symbol_mutex->unlock();
-            ownedVariables->clear();
+            AnyValue v = eval(root->children[0], returnContext, ownedLocks, memTable);
 
             while(extractNumValue(v, root->children[0]) != 0) {
+                clearLocks(ownedLocks);
+
                 // evaluate body of the loop
-                eval(root->children[1], returnContext, ownedGlobalVariables, newScopeWithParent(memTable));
+                eval(root->children[1], returnContext, ownedLocks, newScopeWithParent(memTable));
 
                 // check to see if return was called within the loop or if the main thread has stopped
                 if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
                 if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
 
                 // eval conditional and clear all locked global variables after
-                v = eval(root->children[0], returnContext, ownedVariables, memTable);
-                for(auto &i : *ownedVariables) GlobalValues[i].symbol_mutex->unlock();
-                ownedVariables->clear();
+                v = eval(root->children[0], returnContext, ownedLocks, memTable);
             }
             break;
         }
@@ -639,7 +640,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             vector<AnyValue> args;
             if(root->children.size() > 1) {
                 for(auto &a : root->children[1]->children) {
-                    args.emplace_back(eval(a, returnContext, ownedGlobalVariables, memTable));
+                    args.emplace_back(eval(a, returnContext, ownedLocks, memTable));
                 }
             }
 
@@ -654,7 +655,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             funcReturnCtx->type = EVAL_RES_TYPE::None;
 
             try {
-                eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedGlobalVariables, funMemTable);
+                eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocks, funMemTable);
             } catch (ScribbleErr &e) {
                 throwScribbleError(root->children[0], "Error in called function", e.type, make_shared<ScribbleErr>(e));
             }
@@ -674,7 +675,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             vector<AnyValue> args;
             if(root->children.size() > 1) {
                 for(auto &a : root->children[1]->children) {
-                    args.emplace_back(eval(a, returnContext, ownedGlobalVariables, memTable));
+                    args.emplace_back(eval(a, returnContext, ownedLocks, memTable));
                 }
             }
 
@@ -694,7 +695,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
         case NODE_TYPE::RETURN_STATEMENT:
             if(root->children.size() > 0)
-                *returnContext = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+                *returnContext = eval(root->children[0], returnContext, ownedLocks, memTable);
             else
                 returnContext->type = EVAL_RES_TYPE::RETURN;
             break;
@@ -703,66 +704,66 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             bool res = false;
 
             // a bit weird here, but we do this to allow for short circuiting when the first value is true
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
             if(extractNumValue(one, root->children[0])) {
                 res = true;
             }
             else {
-                AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+                AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
                 if(extractNumValue(two, root->children[1]))
                     res = true;
             }
 
-            return AnyValue{{1}, make_shared<bool>(res), EVAL_RES_TYPE::Bool};
+            return AnyValue{{1}, make_shared<bool>(res), nullptr, EVAL_RES_TYPE::Bool};
         }
 
         case NODE_TYPE::EXP_ANDL: {
             bool res = false;
 
             // a bit weird here, but we do this to allow for short circuiting when the first value is false
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
             if(extractNumValue(one, root->children[0])) {
-                AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+                AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
                 if(extractNumValue(two, root->children[1]))
                     res = true;
             }
 
-            return AnyValue{{1}, make_shared<bool>(res), EVAL_RES_TYPE::Bool};
+            return AnyValue{{1}, make_shared<bool>(res), nullptr, EVAL_RES_TYPE::Bool};
         }
 
         case NODE_TYPE::EXP_OR: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
             checkForAllowedDtype(one, {EVAL_RES_TYPE::Num}, root->children[0]);
             checkForAllowedDtype(two, {EVAL_RES_TYPE::Num}, root->children[1]);
             SCRIBBLE_NUM_REP res = *(SCRIBBLE_NUM_REP*)one.value.get() | *(SCRIBBLE_NUM_REP*)two.value.get();
 
-            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), EVAL_RES_TYPE::Num};
+            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), nullptr, EVAL_RES_TYPE::Num};
         }
 
         case NODE_TYPE::EXP_XOR: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
             checkForAllowedDtype(one, {EVAL_RES_TYPE::Num}, root->children[0]);
             checkForAllowedDtype(two, {EVAL_RES_TYPE::Num}, root->children[1]);
             SCRIBBLE_NUM_REP res = *(SCRIBBLE_NUM_REP*)one.value.get() ^ *(SCRIBBLE_NUM_REP*)two.value.get();
 
-            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), EVAL_RES_TYPE::Num};
+            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), nullptr, EVAL_RES_TYPE::Num};
         }
 
         case NODE_TYPE::EXP_AND: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
             checkForAllowedDtype(one, {EVAL_RES_TYPE::Num}, root->children[0]);
             checkForAllowedDtype(two, {EVAL_RES_TYPE::Num}, root->children[1]);
             SCRIBBLE_NUM_REP res = *(SCRIBBLE_NUM_REP*)one.value.get() & *(SCRIBBLE_NUM_REP*)two.value.get();
 
-            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), EVAL_RES_TYPE::Num};
+            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), nullptr, EVAL_RES_TYPE::Num};
         }
 
         case NODE_TYPE::EXP_EQ: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
             bool res = false;
 
             if(root->tok->type == TOK_TYPE::CMP_EQUALS) {
@@ -780,12 +781,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             else
                 throwScribbleError(root, "EQ symbol not found", ERR_TYPE::INVALID_SYMBOL);
 
-            return AnyValue{{1}, make_shared<bool>(res), EVAL_RES_TYPE::Bool};
+            return AnyValue{{1}, make_shared<bool>(res), nullptr, EVAL_RES_TYPE::Bool};
         }
 
         case NODE_TYPE::EXP_CMP: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
             bool res = false;
 
             switch(root->tok->type) {
@@ -812,12 +813,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     break;
             }
 
-            return AnyValue{{1}, make_shared<bool>(res), EVAL_RES_TYPE::Bool};
+            return AnyValue{{1}, make_shared<bool>(res), nullptr, EVAL_RES_TYPE::Bool};
         }
 
         case NODE_TYPE::EXP_SHFT: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
             checkForAllowedDtype(one, {EVAL_RES_TYPE::Num}, root->children[0]);
             checkForAllowedDtype(two, {EVAL_RES_TYPE::Num}, root->children[1]);
             SCRIBBLE_NUM_REP res = 0;
@@ -827,12 +828,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             else
                 res = *(SCRIBBLE_NUM_REP*)one.value.get() >> *(SCRIBBLE_NUM_REP*)two.value.get();
 
-            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), EVAL_RES_TYPE::Num};
+            return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(res), nullptr, EVAL_RES_TYPE::Num};
         }
 
         case NODE_TYPE::EXP_ADD: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
 
             if(one.type == EVAL_RES_TYPE::String || two.type == EVAL_RES_TYPE::String) {
                 if(root->tok->type == TOK_TYPE::MINUS)
@@ -862,7 +863,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     }
                 }
 
-                return AnyValue{{1}, make_shared<string>(res), EVAL_RES_TYPE::String};
+                return AnyValue{{1}, make_shared<string>(res), nullptr, EVAL_RES_TYPE::String};
             }
 
             double res;
@@ -872,12 +873,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 res = extractNumValue(one, root) - extractNumValue(two, root);
 
             auto casted = castNumValue(res, one.type, two.type);
-            return AnyValue{{1}, casted.first, casted.second};
+            return AnyValue{{1}, casted.first, nullptr, casted.second};
         }
 
         case NODE_TYPE::EXP_MULT: {
-            AnyValue one = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue two = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue one = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue two = eval(root->children[1], returnContext, ownedLocks, memTable);
             double res = 0;
 
             if(root->tok->lexeme == "*")
@@ -888,25 +889,25 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 res = (SCRIBBLE_NUM_REP)extractNumValue(one, root->children[0]) % (SCRIBBLE_NUM_REP)extractNumValue(two, root->children[1]);
 
             auto casted = castNumValue(res, one.type, two.type);
-            return AnyValue{{1}, casted.first, casted.second};
+            return AnyValue{{1}, casted.first, nullptr, casted.second};
         }
 
         case NODE_TYPE::EXP_POW: {
-            AnyValue baseVal = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
-            AnyValue powVal = eval(root->children[1], returnContext, ownedGlobalVariables, memTable);
+            AnyValue baseVal = eval(root->children[0], returnContext, ownedLocks, memTable);
+            AnyValue powVal = eval(root->children[1], returnContext, ownedLocks, memTable);
             double res = pow(
                 extractNumValue(baseVal, root->children[0]),
                 extractNumValue(powVal, root->children[1])
             );
 
             auto casted = castNumValue(res, baseVal.type, powVal.type);
-            return AnyValue{{1}, casted.first, casted.second};
+            return AnyValue{{1}, casted.first, nullptr, casted.second};
         }
 
         case NODE_TYPE::EXP_NOT: {
-            AnyValue val = eval(root->children[0], returnContext, ownedGlobalVariables, memTable);
+            AnyValue val = eval(root->children[0], returnContext, ownedLocks, memTable);
             double extracted = extractNumValue(val, root->children[0]);
-            return AnyValue{{1}, make_shared<bool>(!extracted), EVAL_RES_TYPE::Bool};
+            return AnyValue{{1}, make_shared<bool>(!extracted), nullptr, EVAL_RES_TYPE::Bool};
         }
 
         case NODE_TYPE::EXP_PRIMARY:
@@ -940,4 +941,10 @@ shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent) {
     auto child = make_shared<SymbolTable>();
     child->parent = parent;
     return child;
+}
+
+void clearLocks(MutexPtrVec &locks) {
+    for(auto &l : locks)
+        l->unlock();
+    locks.clear();
 }

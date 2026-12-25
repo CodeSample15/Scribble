@@ -36,6 +36,7 @@ namespace TemplateObjects {
             variables.push_back({name, Interpreter::AnyValue{
                 {1},
                 std::make_shared<T>(value),
+                nullptr,
                 type
             }});
             return variables.size()-1;

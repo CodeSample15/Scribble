@@ -87,13 +87,13 @@ std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dt
             arr->push_back(AnyValue {
                 {1},
                 duplicateValue(dtype, subMatrix[i].value),
-                isGlobal ? make_shared<mutex>(),
+                isGlobal ? make_shared<mutex>() : nullptr,
                 dtype
             });
         } else {
             arr->push_back(AnyValue {
                 subShape,
-                duplicateMatrix(subShape, dtype, subMatrix[i].value),
+                duplicateMatrix(subShape, dtype, subMatrix[i].value, isGlobal),
                 nullptr,
                 dtype
             });
@@ -120,7 +120,7 @@ shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype, 
         } else {
             arr->push_back(AnyValue {
                 sub,
-                newArrayOfShape(sub, dtype),
+                newArrayOfShape(sub, dtype, isGlobal),
                 nullptr,
                 dtype
             });
@@ -204,10 +204,10 @@ void Utils::castAndAssign(AnyValue &val, double newVal, bool inPlace) {
     }
 }
 
-void Utils::indexVariable(AnyValue* val, AST_Node* idx, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable) {
+void Utils::indexVariable(AnyValue* val, AST_Node* idx, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     vector<int> index;
     for(auto &indexNode : idx->children) {
-        AnyValue dim = eval(indexNode, nullptr, ownedGlobalVariables, memTable);
+        AnyValue dim = eval(indexNode, nullptr, ownedLocks, memTable);
         index.push_back(
             extractNumValue(dim, indexNode)
         );
@@ -235,7 +235,8 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
                     AnyValue copy;
                     copy.dimension = args[i].dimension;
                     copy.type = args[i].type;
-                    copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value);
+                    copy.mu = nullptr;
+                    copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value, false);
 
                     funMemTable->values.push_back({ name, copy });
                 } else {
