@@ -65,7 +65,8 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             threads.push_back(thread([donePtr, root, funcStack, funcName] {
                 try {
                     auto returnCtx = make_shared<Interpreter::AnyValue>();
-                    Interpreter::eval(root->children[root->children.size()-1], returnCtx, nullptr, funcStack);
+                    MutexPtrVec ownedLocksTmp;
+                    Interpreter::eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
                 } catch(ScribbleErr &e) {
                     logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
                     string emptySrc = "";

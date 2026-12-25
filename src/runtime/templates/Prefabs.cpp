@@ -3,7 +3,7 @@
 #include "err.hpp"
 #include "debug.hpp"
 
-#define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
+#define NOVALUE AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None}
 
 using namespace std;
 using namespace Interpreter;
@@ -30,7 +30,7 @@ TemplateObjects::Prefab::Prefab(Prefab* other) {
         copiedVal.dimension = otherAnyVal.dimension;
 
         if(Utils::isMatrix(otherAnyVal))
-            copiedVal.value = Utils::duplicateMatrix(otherAnyVal.dimension, otherAnyVal.type, otherAnyVal.value);
+            copiedVal.value = Utils::duplicateMatrix(otherAnyVal.dimension, otherAnyVal.type, otherAnyVal.value, true);
         else
             copiedVal.value = Utils::duplicateValue(otherAnyVal.type, otherAnyVal.value);
             
@@ -60,7 +60,12 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
     funcReturnCtx->type = EVAL_RES_TYPE::None;
 
     // execute the function
-    return eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, nullptr, funMemTable);
+    MutexPtrVec ownedLocksTmp;
+    eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+
+    // we need to return the value stored in the return context since the eval statement above runs a body. Bodies don't return anything, but they do set the
+    // return context if `return` is called.
+    return *funcReturnCtx;
 }
 
 AnyValue TemplateObjects::Prefab::GetValue(string name) {

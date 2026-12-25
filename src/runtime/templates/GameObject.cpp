@@ -15,7 +15,7 @@ TemplateObjects::GameObject::GameObject() {
     WIDTH_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("width", EVAL_RES_TYPE::Float, OBJECT_DEFAULT_WIDTH);
     HEIGHT_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("height", EVAL_RES_TYPE::Float, OBJECT_DEFAULT_HEIGHT);
     ROTATION_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("rotation", EVAL_RES_TYPE::Float, 0);
-    VISIBLE_VAR_INDEX = newVariable<bool>("x", EVAL_RES_TYPE::Bool, true);
+    VISIBLE_VAR_INDEX = newVariable<bool>("visible", EVAL_RES_TYPE::Bool, true);
     COLORR_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_r", EVAL_RES_TYPE::Num, 255);
     COLORG_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_g", EVAL_RES_TYPE::Num, 255);
     COLORB_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_b", EVAL_RES_TYPE::Num, 255);
@@ -52,7 +52,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         Utils::ASSERT_MAIN_THREAD("draw");
         
         Graphics::drawObj(this);
-        return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
     } 
     else if(name == "setColor") {
         if(args.size() < 3 || args.size() > 4) throw ScribbleErr{0, 0, "setColor expected 3-4 args: (r, g, b, a=255)", ERR_TYPE::INVALID_FUN_CALL};
@@ -72,7 +72,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
             throw ScribbleErr{0,0,"Incorrect vartype passed: "+e.msg,ERR_TYPE::INVALID_FUN_CALL};
         }
         
-        return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};   
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};   
     } 
     else if(name == "setIcon") {
         if(args.size() != 1) 
@@ -95,7 +95,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get() = loadedTexture.getSize().x;
         *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get() = loadedTexture.getSize().y;
         isShape = false; // we're a sprite now, not a shape
-        return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
     } 
     else if(name == "isTouching") {
         if(args.size() != 1)
@@ -126,7 +126,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         if(thisBounds.findIntersection(otherBounds))
             touching = true;
 
-        return AnyValue{{1}, make_shared<bool>(touching), EVAL_RES_TYPE::Bool};
+        return AnyValue{{1}, make_shared<bool>(touching), nullptr, EVAL_RES_TYPE::Bool};
     } 
     // else if(name == "setPointCount") {
     //     if(args.size() != 1)

@@ -1,62 +1,30 @@
-GameObject test
-float xvel = 0.0
-float yvel = 0.0
+num NUM_WORKERS = 10
 
-GameObject floor
+num[NUM_WORKERS] workerOutputs
+num finishedCount = 0
 
 :START: {
-    test.x = 30
-    test.setColor(235, 64, 52)
+    repeat NUM_WORKERS # i {
+        :async("worker", i)
+    }
 
-    floor.setColor(0, 100, 0)
-    floor.x = 500
-    floor.y = 500
-
-    :print(""+makePrefab().runFunction())
+    :print("waiting...")
 }
 
 :UPDATE: {
-    if $BTN_ESC {
+    if $BTN_ESC || finishedCount == NUM_WORKERS {
+        :print("Results (these should all be the same value):")
+        repeat NUM_WORKERS # i {
+            :print(i + ": " + workerOutputs[i])
+        }
+
         return
     }
-
-    // collision detection
-    if(test.isTouching(floor)) {
-        xvel = -xvel * 5
-        yvel = -yvel * 5
-    }
-
-    // movement
-    xvel += $JOY_X * $DTIME * 0.1
-    yvel -= $JOY_Y * $DTIME * 0.1
-
-    test.x += xvel * $DTIME * 10
-    test.y += yvel * $DTIME * 10
-
-    :drawLine(0, 200, 500, 200)
-    test.draw()
-    floor.draw()
 }
 
-[coroutine]
-func slowdown() {
-    while true {
-        xvel *= 0.7
-        yvel *= 0.7
-        :wait(0.001)
+func worker(num id) {
+    repeat 100000 {
+        workerOutputs[id] += 1
     }
-}
-
-func makePrefab() {
-    test one
-    one.x = 1
-    return one
-}
-
-prefab test {
-    num x = 5
-
-    func runFunction() {
-        return 3
-    }
+    finishedCount += 1
 }

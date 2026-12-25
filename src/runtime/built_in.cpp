@@ -10,7 +10,7 @@
 #include "debug.hpp"
 
 #define PI 3.141592
-#define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
+#define NOVALUE AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None}
 
 using namespace std;
 using namespace Interpreter;
@@ -48,20 +48,20 @@ void assert_arg_types(string funName, vector<EVAL_RES_TYPE> types, vector<AnyVal
 
 void BuiltIn::init(SymbolTableValues &memory, PreMadeFunctions &funcs) {
     memory.clear();
-    memory.emplace_back("JOY_X", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), EVAL_RES_TYPE::Float});
-    memory.emplace_back("JOY_Y", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), EVAL_RES_TYPE::Float});
+    memory.emplace_back("JOY_X", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), nullptr, EVAL_RES_TYPE::Float});
+    memory.emplace_back("JOY_Y", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), nullptr, EVAL_RES_TYPE::Float});
 
-    memory.emplace_back("BTN_A", AnyValue{{1}, make_shared<bool>(false), EVAL_RES_TYPE::Bool});
-    memory.emplace_back("BTN_B", AnyValue{{1}, make_shared<bool>(false), EVAL_RES_TYPE::Bool});
-    memory.emplace_back("BTN_C", AnyValue{{1}, make_shared<bool>(false), EVAL_RES_TYPE::Bool});
-    memory.emplace_back("BTN_ESC", AnyValue{{1}, make_shared<bool>(false), EVAL_RES_TYPE::Bool});
+    memory.emplace_back("BTN_A", AnyValue{{1}, make_shared<bool>(false), nullptr, EVAL_RES_TYPE::Bool});
+    memory.emplace_back("BTN_B", AnyValue{{1}, make_shared<bool>(false), nullptr, EVAL_RES_TYPE::Bool});
+    memory.emplace_back("BTN_C", AnyValue{{1}, make_shared<bool>(false), nullptr, EVAL_RES_TYPE::Bool});
+    memory.emplace_back("BTN_ESC", AnyValue{{1}, make_shared<bool>(false), nullptr, EVAL_RES_TYPE::Bool});
 
-    memory.emplace_back("MOUSE_X", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), EVAL_RES_TYPE::Float});
-    memory.emplace_back("MOUSE_Y", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), EVAL_RES_TYPE::Float});
+    memory.emplace_back("MOUSE_X", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), nullptr, EVAL_RES_TYPE::Float});
+    memory.emplace_back("MOUSE_Y", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), nullptr, EVAL_RES_TYPE::Float});
 
-    memory.emplace_back("SCREEN_WIDTH", AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(0), EVAL_RES_TYPE::Num});
-    memory.emplace_back("SCREEN_HEIGHT", AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(0), EVAL_RES_TYPE::Num});
-    memory.emplace_back("DTIME", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), EVAL_RES_TYPE::Float});
+    memory.emplace_back("SCREEN_WIDTH", AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(0), nullptr, EVAL_RES_TYPE::Num});
+    memory.emplace_back("SCREEN_HEIGHT", AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(0), nullptr, EVAL_RES_TYPE::Num});
+    memory.emplace_back("DTIME", AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(0), nullptr, EVAL_RES_TYPE::Float});
 
     funcs.clear();
     funcs.insert({PRINT_FUNC_NAME, BI_fun_print});
@@ -157,6 +157,7 @@ AnyValue BI_fun_shape(vector<AnyValue> args) {
         res->push_back(AnyValue{
             {1},
             make_shared<SCRIBBLE_NUM_REP>(i),
+            nullptr,
             EVAL_RES_TYPE::Num
         });
     }
@@ -164,6 +165,7 @@ AnyValue BI_fun_shape(vector<AnyValue> args) {
     return AnyValue {
         {(int)res->size()},
         res,
+        nullptr,
         EVAL_RES_TYPE::Num
     };
 }
@@ -178,6 +180,7 @@ AnyValue BI_fun_len(vector<AnyValue> args) {
     return AnyValue {
         {1},
         make_shared<SCRIBBLE_NUM_REP>(res),
+        nullptr,
         EVAL_RES_TYPE::Num
     };
 }
@@ -236,7 +239,7 @@ AnyValue BI_fun_sqrt(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(sqrt(val)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(sqrt(val)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -249,7 +252,7 @@ AnyValue BI_fun_ceil(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(ceil(val)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(ceil(val)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -262,7 +265,7 @@ AnyValue BI_fun_floor(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(floor(val)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(floor(val)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -275,7 +278,7 @@ AnyValue BI_fun_round(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(round(val)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(round(val)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -288,7 +291,7 @@ AnyValue BI_fun_cos(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(cos(val * PI / 180)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(cos(val * PI / 180)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -301,7 +304,7 @@ AnyValue BI_fun_sin(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(sin(val * PI / 180)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(sin(val * PI / 180)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -314,7 +317,7 @@ AnyValue BI_fun_tan(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(tan(val * PI / 180)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(tan(val * PI / 180)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -327,7 +330,7 @@ AnyValue BI_fun_abs(vector<AnyValue> args) {
 
     try {
         double val = Utils::extractNumValue(args[0], nullptr);
-        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(abs(val)), EVAL_RES_TYPE::Float};
+        return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(abs(val)), nullptr, EVAL_RES_TYPE::Float};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }
@@ -341,7 +344,7 @@ AnyValue BI_fun_rand(vector<AnyValue> args) {
     static thread_local std::mt19937 generator;
     std::uniform_real_distribution<SCRIBBLE_FLOAT_REP> distribution(0,1);
 
-    return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(distribution(generator)), EVAL_RES_TYPE::Float};
+    return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(distribution(generator)), nullptr, EVAL_RES_TYPE::Float};
 }
 
 AnyValue BI_fun_rand_range(vector<AnyValue> args) {
@@ -354,7 +357,7 @@ AnyValue BI_fun_rand_range(vector<AnyValue> args) {
         static thread_local std::mt19937 generator;
         std::uniform_int_distribution<SCRIBBLE_NUM_REP> distribution(min,max);
 
-        return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(distribution(generator)), EVAL_RES_TYPE::Num};
+        return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(distribution(generator)), nullptr, EVAL_RES_TYPE::Num};
     } catch(ScribbleErr &err) {
         throw ScribbleErr{0, 0, err.msg, ERR_TYPE::INVALID_FUN_CALL};
     }

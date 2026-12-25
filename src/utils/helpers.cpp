@@ -75,7 +75,7 @@ shared_ptr<void> Utils::duplicateValue(EVAL_RES_TYPE type, shared_ptr<void> val)
 }
 
 // similar to newArrayOfShape below, recursively traverse array and copy the values in the array
-std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dtype, shared_ptr<void> val) {
+std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dtype, shared_ptr<void> val, bool isGlobal) {
     auto arr = make_shared<vector<AnyValue>>();
     auto start = shape.begin()+1;
     vector<int> subShape(start, shape.end());
@@ -87,12 +87,14 @@ std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dt
             arr->push_back(AnyValue {
                 {1},
                 duplicateValue(dtype, subMatrix[i].value),
+                isGlobal ? make_shared<mutex>() : nullptr,
                 dtype
             });
         } else {
             arr->push_back(AnyValue {
                 subShape,
-                duplicateMatrix(subShape, dtype, subMatrix[i].value),
+                duplicateMatrix(subShape, dtype, subMatrix[i].value, isGlobal),
+                nullptr,
                 dtype
             });
         }
@@ -102,7 +104,7 @@ std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dt
 }
 
 // recursive method of creating a new <<matrix of variable size
-shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype) {
+shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype, bool isGlobal) {
     auto arr = make_shared<vector<AnyValue>>();
     auto start = shape.begin()+1;
     vector<int> sub(start, shape.end());
@@ -112,12 +114,14 @@ shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype) 
             arr->push_back(AnyValue {
                 {1},
                 defaultValueFor(dtype),
+                isGlobal ? make_shared<mutex>() : nullptr,
                 dtype
             });
         } else {
             arr->push_back(AnyValue {
                 sub,
-                newArrayOfShape(sub, dtype),
+                newArrayOfShape(sub, dtype, isGlobal),
+                nullptr,
                 dtype
             });
         }
@@ -200,10 +204,10 @@ void Utils::castAndAssign(AnyValue &val, double newVal, bool inPlace) {
     }
 }
 
-void Utils::indexVariable(AnyValue* val, AST_Node* idx, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable) {
+void Utils::indexVariable(AnyValue* val, AST_Node* idx, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     vector<int> index;
     for(auto &indexNode : idx->children) {
-        AnyValue dim = eval(indexNode, nullptr, ownedGlobalVariables, memTable);
+        AnyValue dim = eval(indexNode, nullptr, ownedLocks, memTable);
         index.push_back(
             extractNumValue(dim, indexNode)
         );
@@ -231,7 +235,8 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
                     AnyValue copy;
                     copy.dimension = args[i].dimension;
                     copy.type = args[i].type;
-                    copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value);
+                    copy.mu = nullptr;
+                    copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value, false);
 
                     funMemTable->values.push_back({ name, copy });
                 } else {
