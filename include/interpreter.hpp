@@ -52,6 +52,7 @@ namespace Interpreter {
 
     extern std::shared_ptr<AST_Node> StartFunction;
     extern std::shared_ptr<AST_Node> UpdateFunction;
+    extern SymbolTableValues GlobalMemory;
     extern UserDefinedFuncMap Functions;
     extern PreMadeFunctions BuiltInFunctions;
     extern std::unordered_map<std::string, EVAL_RES_TYPE> ValidDTypes;
@@ -77,5 +78,5 @@ namespace Interpreter {
             of how much more it needs to execute. This is to keep shutdown of Scribble programs quick when the main thread terminates.
 
     */
-    AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, std::shared_ptr<std::vector<size_t>> ownedGlobalVariables=nullptr, std::shared_ptr<SymbolTable> memTable=nullptr);
+    AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, std::vector<std::shared_ptr<std::mutex>> ownedLocks={}, std::shared_ptr<SymbolTable> memTable=nullptr);
 }

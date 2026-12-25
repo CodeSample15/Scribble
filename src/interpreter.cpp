@@ -48,7 +48,7 @@ void Interpreter::InitRuntime() {
     BuiltIn::init(BuiltInVariables, BuiltInFunctions);
 }
 
-AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable) {
+AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, vector<shared_ptr<mutex>> ownedLocks, shared_ptr<SymbolTable> memTable) {
     if(ThreadStopFlag != nullptr && *ThreadStopFlag) 
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::RETURN};
 
@@ -64,10 +64,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             for(auto& node : root.get()->children) {
                 // temporary array to keep track of global variables owned by the global variable space
-                auto globalOwnedGlobals = make_shared<vector<size_t>>();
+                vector<shared_ptr<mutex>> ownedLocksTmp;
 
                 try {
-                    eval(node, nullptr, globalOwnedGlobals, memTable);
+                    eval(node, nullptr, ownedLocksTmp, memTable);
                 } catch(ScribbleErr &e) {
                     if(e.line == 0 && e.col == 0)
                         throwScribbleError(node, e.msg, e.type);
@@ -76,8 +76,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 }
 
                 // clear locks on owned global variables
-                for(auto& owned : *globalOwnedGlobals)
-                    GlobalValues[owned].symbol_mutex->unlock();
+                for(auto& lock : ownedLocksTmp)
+                    lock->unlock();
             }
             
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
@@ -95,7 +95,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             tmanager.start();
 
             // Run start function before anything else
-            eval(StartFunction->children[0], make_shared<AnyValue>(), nullptr, newScopeWithParent(memTable));
+            eval(StartFunction->children[0], make_shared<AnyValue>(), {}, newScopeWithParent(memTable));
 
             // Start coroutines, if any
             vector<thread> runningCoroutines;
@@ -107,7 +107,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable] {
                     // run the body node in the function declaration
                     try {
-                        eval(cr->children[cr->children.size()-1], routineReturnCtx, nullptr, routineMemTable);
+                        eval(cr->children[cr->children.size()-1], routineReturnCtx, {}, routineMemTable);
                     } catch(ScribbleErr &e) {
                         logErr("Coroutine '" + routineName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
                         string emptySrc = "";
@@ -128,7 +128,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 Graphics::clearScreen();
 
                 try {
-                    eval(UpdateFunction->children[0], updateFunctionReturnCtx, nullptr, newScopeWithParent(memTable));
+                    eval(UpdateFunction->children[0], updateFunctionReturnCtx, {}, newScopeWithParent(memTable));
                 } catch(ScribbleErr &e) {
                     err = make_shared<ScribbleErr>(e);
                     break;
@@ -169,7 +169,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             for(size_t i=1; i<root->children.size(); i++) {
                 if(root->children[i]->type == NODE_TYPE::VARIABLE_DEF) {
-                    eval(root->children[i], returnCtx, ownedGlobalVariables, variables);
+                    eval(root->children[i], returnCtx, ownedLocks, variables);
                 } else if(root->children[i]->type == NODE_TYPE::FUNCTION_DEF) {
                     // get name of function
                     string funcName = "";
@@ -210,7 +210,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     autoArr = true;
 
                 for(auto &indexNode : root->children[0]->children[0]->children) {
-                    AnyValue dim = eval(indexNode, returnContext, ownedGlobalVariables, memTable);
+                    AnyValue dim = eval(indexNode, returnContext, ownedLocks, memTable);
                     int dimVal = extractNumValue(dim, indexNode);
 
                     if(dimVal < 1)
@@ -244,22 +244,22 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 // get the assigned value or the default vale for the new variable
                 if(i < root->children.size()) {
                     // User specified a starting value, assign it to the value
-                    val = eval(root->children[i], returnContext, ownedGlobalVariables, memTable);
+                    val = eval(root->children[i], returnContext, ownedLocks, memTable);
                     checkForAllowedDtype(val, {dtype}, root->children[i]);
                 } 
                 else {
                     // No user specified starting value, use default
                     if(dtype == EVAL_RES_TYPE::Prefab)
-                        val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(root->children[0]->tok->lexeme), dtype};
+                        val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(root->children[0]->tok->lexeme), nullptr, dtype};
                     else
-                        val = AnyValue{{1}, defaultValueFor(dtype), dtype};
+                        val = AnyValue{{1}, defaultValueFor(dtype), nullptr, dtype};
                 }
             } else {
                 // TODO: allow arrays to be assigned by literals somehow
                 if(i < root->children.size()) {
                     if(autoArr) {
                         // get the assigned value or the default vale for the new variable
-                        val = eval(root->children[i], returnContext, ownedGlobalVariables, memTable);
+                        val = eval(root->children[i], returnContext, ownedLocks, memTable);
                         checkForAllowedDtype(val, {dtype}, root->children[i]);
                     } else {
                         throwScribbleError(root->children[0], "Cannot assign single value to array", ERR_TYPE::BAD_ASSIGNMENT);
@@ -280,8 +280,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 tmp.type = val.type;
                 tmp.value = arr ? val.value : duplicateValue(val.type, val.value);
 
-                if(returnContext == nullptr)
+                if(returnContext == nullptr) {
+                    // global variable, add a lock to
                     GlobalValues.push_back({tmp, ident, make_shared<mutex>()});
+                }
                 else
                     memTable->values.emplace_back(pair<string, AnyValue>{ident, tmp});
             }
@@ -560,6 +562,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     AnyValue{
                         {1}, 
                         counterVar, 
+                        nullptr,
                         EVAL_RES_TYPE::Num}
                 });
             }
@@ -910,15 +913,15 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             //convert node to AnyValue
             switch(root->tok->type) {
                 case TOK_TYPE::INT_LITERAL:
-                    return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(stoi(root->tok->lexeme)), EVAL_RES_TYPE::Num};
+                    return AnyValue{{1}, make_shared<SCRIBBLE_NUM_REP>(stoi(root->tok->lexeme)), nullptr, EVAL_RES_TYPE::Num};
                 case TOK_TYPE::FLOAT_LITERAL:
-                    return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(stof(root->tok->lexeme)), EVAL_RES_TYPE::Float};
+                    return AnyValue{{1}, make_shared<SCRIBBLE_FLOAT_REP>(stof(root->tok->lexeme)), nullptr, EVAL_RES_TYPE::Float};
                 case TOK_TYPE::TRUE:
-                    return AnyValue{{1}, make_shared<bool>(true), EVAL_RES_TYPE::Bool};
+                    return AnyValue{{1}, make_shared<bool>(true), nullptr, EVAL_RES_TYPE::Bool};
                 case TOK_TYPE::FALSE:
-                    return AnyValue{{1}, make_shared<bool>(false), EVAL_RES_TYPE::Bool};
+                    return AnyValue{{1}, make_shared<bool>(false), nullptr, EVAL_RES_TYPE::Bool};
                 case TOK_TYPE::STRING_LITERAL:
-                    return AnyValue{{1}, make_shared<string>(root->tok->lexeme), EVAL_RES_TYPE::String};
+                    return AnyValue{{1}, make_shared<string>(root->tok->lexeme), nullptr, EVAL_RES_TYPE::String};
                 default:
                     throwScribbleError(root, "Expression primary not recognized", ERR_TYPE::UNEXPECTED_TOKEN);
             }
@@ -928,7 +931,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             log("Unexpected AST node reached: " + AST_node_type_to_string(root->type));
     }
 
-    return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
+    return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
 }
 
 // Helper functions -----------------------------------------------------------------------------

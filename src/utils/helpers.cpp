@@ -75,7 +75,7 @@ shared_ptr<void> Utils::duplicateValue(EVAL_RES_TYPE type, shared_ptr<void> val)
 }
 
 // similar to newArrayOfShape below, recursively traverse array and copy the values in the array
-std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dtype, shared_ptr<void> val) {
+std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dtype, shared_ptr<void> val, bool isGlobal) {
     auto arr = make_shared<vector<AnyValue>>();
     auto start = shape.begin()+1;
     vector<int> subShape(start, shape.end());
@@ -87,12 +87,14 @@ std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dt
             arr->push_back(AnyValue {
                 {1},
                 duplicateValue(dtype, subMatrix[i].value),
+                isGlobal ? make_shared<mutex>(),
                 dtype
             });
         } else {
             arr->push_back(AnyValue {
                 subShape,
                 duplicateMatrix(subShape, dtype, subMatrix[i].value),
+                nullptr,
                 dtype
             });
         }
@@ -102,7 +104,7 @@ std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dt
 }
 
 // recursive method of creating a new <<matrix of variable size
-shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype) {
+shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype, bool isGlobal) {
     auto arr = make_shared<vector<AnyValue>>();
     auto start = shape.begin()+1;
     vector<int> sub(start, shape.end());
@@ -112,12 +114,14 @@ shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype) 
             arr->push_back(AnyValue {
                 {1},
                 defaultValueFor(dtype),
+                isGlobal ? make_shared<mutex>() : nullptr,
                 dtype
             });
         } else {
             arr->push_back(AnyValue {
                 sub,
                 newArrayOfShape(sub, dtype),
+                nullptr,
                 dtype
             });
         }
