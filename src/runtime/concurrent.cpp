@@ -63,6 +63,7 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             threads.push_back(thread([donePtr, root, funcStack, funcName] {
                 try {
                     auto returnCtx = make_shared<Interpreter::AnyValue>();
+                    returnCtx->type = Interpreter::EVAL_RES_TYPE::EMPTY;
                     MutexPtrVec ownedLocksTmp;
                     Interpreter::eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
                 } catch(ScribbleErr &e) {

@@ -22,9 +22,9 @@
 
 namespace Interpreter {
     enum EVAL_RES_TYPE : uint8_t {
-        EMPTY, // This value is completely empty, not 
+        EMPTY,  // This value is completely empty, not even populated with None
 
-        None,
+        None,   // None technically counts as a value, where EMPTY really just means there's nothing there (value is a placeholder)
         Num,
         Float,
         Bool,

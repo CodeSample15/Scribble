@@ -53,9 +53,9 @@ void Interpreter::InitRuntime() {
 
 AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     if(ThreadStopFlag != nullptr && *ThreadStopFlag)
-        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::RETURN};
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
 
-    if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) 
+    if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::EMPTY) 
         return *returnContext;
 
     switch(root->type) {
@@ -97,7 +97,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             tmanager.start();
 
             // Run start function before anything else
-            eval(StartFunction->children[0], make_shared<AnyValue>(), ownedLocks, newScopeWithParent(memTable));
+            auto tmpReturnCtx = make_shared<AnyValue>();
+            tmpReturnCtx->type = EVAL_RES_TYPE::EMPTY;
+            eval(StartFunction->children[0], tmpReturnCtx, ownedLocks, newScopeWithParent(memTable));
 
             // Start coroutines, if any
             vector<thread> runningCoroutines;
@@ -105,7 +107,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 // make the return context and mem table for the coroutine
                 auto routineName = cr->children[1]->tok->lexeme; // function will always have at least one modifier (coroutine), so identifier will be at position 1
                 auto routineReturnCtx = make_shared<AnyValue>();
+                routineReturnCtx->type = EVAL_RES_TYPE::EMPTY;
                 auto routineMemTable = newScopeWithParent(memTable);
+
                 runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable] {
                     // run the body node in the function declaration
                     try {
@@ -126,8 +130,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // Run main loop
             auto updateFunctionReturnCtx = make_shared<AnyValue>();
-            updateFunctionReturnCtx->type = EVAL_RES_TYPE::None;
-            while (updateFunctionReturnCtx->type == EVAL_RES_TYPE::None && Graphics::windowOpen()) {
+            updateFunctionReturnCtx->type = EVAL_RES_TYPE::EMPTY;
+            while (updateFunctionReturnCtx->type == EVAL_RES_TYPE::EMPTY && Graphics::windowOpen()) {
                 Graphics::clearScreen();
 
                 try {
@@ -169,6 +173,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             UserDefinedFuncMap functions;
             auto variables = newScopeWithParent(nullptr);
             auto returnCtx = make_shared<AnyValue>();
+            returnCtx->type = EVAL_RES_TYPE::EMPTY;
 
             for(size_t i=1; i<root->children.size(); i++) {
                 if(root->children[i]->type == NODE_TYPE::VARIABLE_DEF) {
@@ -505,17 +510,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
         case NODE_TYPE::BODY:
             for(auto& node : root->children) {
-                if(this_thread::get_id() == *MainThreadID) {
-                    // log("body");
-                    // log(to_string(returnContext->type == EVAL_RES_TYPE::None));
-                }
-                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) {
-                    // log("exiting said body");
+                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::EMPTY)
                     return *returnContext;
-                }
 
                 if(ThreadStopFlag != nullptr && *ThreadStopFlag)
-                    return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::RETURN};
+                    return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
 
                 MutexPtrVec ownedLocksTmp;
                 eval(node, returnContext, ownedLocksTmp, memTable);
@@ -587,7 +586,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 if(counterVar != nullptr)
                     *counterVar += 1;
 
-                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
+                // check to see if return was called within the loop or if the main thread has stopped
+                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::EMPTY) break;
                 if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
             }
             break;
@@ -606,7 +606,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 eval(root->children[1], returnContext, ownedLocks, newScopeWithParent(memTable));
 
                 // check to see if return was called within the loop or if the main thread has stopped
-                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None && returnContext->type != EVAL_RES_TYPE::RETURN) break;
+                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::EMPTY) break;
                 if(ThreadStopFlag != nullptr && *ThreadStopFlag) break;
 
                 // eval conditional and clear all locked global variables after
@@ -664,7 +664,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // evaluate function call
             auto funcReturnCtx = make_shared<AnyValue>();
-            funcReturnCtx->type = EVAL_RES_TYPE::None;
+            funcReturnCtx->type = EVAL_RES_TYPE::EMPTY;
 
             try {
                 eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocks, funMemTable);
@@ -673,7 +673,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             }
 
             // return value if value returned
-            if(funcReturnCtx != nullptr && funcReturnCtx->type != EVAL_RES_TYPE::None && funcReturnCtx->type != EVAL_RES_TYPE::RETURN)
+            if(funcReturnCtx != nullptr && funcReturnCtx->type != EVAL_RES_TYPE::EMPTY)
                 return *funcReturnCtx;
 
             break;
@@ -709,7 +709,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             if(root->children.size() > 0)
                 *returnContext = eval(root->children[0], returnContext, ownedLocks, memTable);
             else
-                returnContext->type = EVAL_RES_TYPE::RETURN;
+                returnContext->type = EVAL_RES_TYPE::None;
             break;
 
         case NODE_TYPE::EXP_ORL: {

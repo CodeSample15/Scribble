@@ -61,7 +61,7 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
 
     // create the function return context
     auto funcReturnCtx = make_shared<AnyValue>();
-    funcReturnCtx->type = EVAL_RES_TYPE::None;
+    funcReturnCtx->type = EVAL_RES_TYPE::EMPTY;
 
     // execute the function body
     MutexPtrVec ownedLocksTmp;
