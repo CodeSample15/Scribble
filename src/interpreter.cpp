@@ -31,6 +31,7 @@ static vector<shared_ptr<AST_Node>> CoroutineFunctions;
 // Helper functions
 shared_ptr<SymbolTable> newScopeWithParent(shared_ptr<SymbolTable> parent);
 void clearLocks(MutexPtrVec &locks);
+void acquireLock(shared_ptr<mutex> mu, MutexPtrVec &locks);
 
 void Interpreter::InitRuntime() {
     StartFunction = nullptr;
@@ -250,7 +251,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     checkForAllowedDtype(val, {dtype}, root->children[i]);
                 } 
                 else {
-                    bool needsLock = returnContext==nullptr && dtype != EVAL_RES_TYPE::GameObject;
+                    // IMPORTANT: any VariableWithProperties object SHOULD NOT have a global lock. Each property will be fine-grained locked
+                    bool needsLock = returnContext==nullptr && isLockable(dtype);
 
                     // No user specified starting value, use default (or template if it's a prefab)
                     if(dtype == EVAL_RES_TYPE::Prefab)
@@ -419,16 +421,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 }
             }
 
-            // figure out if we need to lock anything
-            // check if this variable is even protected (could be something like a gameobject or sprite that doesn't have a global lock)
-            if(foundValue != nullptr && foundValue->mu != nullptr) {
-                // check if we already own this global variable (prevent deadlock when locking)
-                if(find(ownedLocks.begin(), ownedLocks.end(), foundValue->mu) == ownedLocks.end()) {
-                    // we do not own this already, time to lock it down
-                    foundValue->mu->lock();
-                    ownedLocks.push_back(foundValue->mu);
-                }
-            }
+            if(foundValue != nullptr)
+                acquireLock(foundValue->mu, ownedLocks);
 
             if(foundValue != nullptr)
                 return *foundValue;
@@ -462,6 +456,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                         }
                     }
 
+                    // clearing all owned locks before entering the function.
+                    // the function itself will be responsible for locking values
+                    clearLocks(ownedLocks);
+
                     // First child of a function call is an identifier node with the name of the function
                     try {
                         tmp = casted->CallFunction(funCall->children[0]->tok->lexeme, args);
@@ -491,6 +489,8 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     }
                 }
             }
+
+            acquireLock(tmp.mu, ownedLocks);
 
             return tmp;
         }
@@ -649,6 +649,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             // create stack / scope
             auto funMemTable = createMemTableFromArgs(root, params, args);
+
+            // free locks on all variables now that the stack has been created
+            clearLocks(ownedLocks);
 
             // evaluate function call
             auto funcReturnCtx = make_shared<AnyValue>();
@@ -947,4 +950,17 @@ void clearLocks(MutexPtrVec &locks) {
     for(auto &l : locks)
         l->unlock();
     locks.clear();
+}
+
+void acquireLock(shared_ptr<mutex> mu, MutexPtrVec &locks) {
+    // figure out if we need to lock anything
+    // check if this variable is even protected (could be something like a gameobject or sprite that doesn't have a global lock)
+    if(mu != nullptr) {
+        // check if we already own this global variable (prevent deadlock when locking)
+        if(find(locks.begin(), locks.end(), mu) == locks.end()) {
+            // we do not own this already, time to lock it down
+            mu->lock();
+            locks.push_back(mu);
+        }
+    }
 }

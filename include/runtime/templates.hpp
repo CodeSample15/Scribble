@@ -10,6 +10,19 @@
 #define OBJECT_DEFAULT_HEIGHT 50
 
 namespace TemplateObjects {
+    /*
+        Base class to allow the creation of objects that have properties.
+
+        For example:
+            x.something
+            y.doSomething()
+        
+        Thanks to the `CHAIN` AST node, these can be chained together:
+            x.returnSomething().doSomething().getValue().value
+
+        This class represents just one step in this chain, what it returns is up to how `CallFunction` and `GetValue`
+        is defined for the child classes.
+    */
     class VariableWithProperties {
     public:
         virtual ~VariableWithProperties() = 0;
@@ -17,7 +30,9 @@ namespace TemplateObjects {
         virtual Interpreter::AnyValue GetValue(std::string name) = 0;
     };
 
-    // Language level datatype, represents physical items on the screen
+    /* 
+        Language level datatype, represents physical items on the screen
+    */
     class GameObject : public VariableWithProperties {
     public:
         GameObject();
@@ -36,10 +51,29 @@ namespace TemplateObjects {
             variables.push_back({name, Interpreter::AnyValue{
                 {1},
                 std::make_shared<T>(value),
-                nullptr,
+                std::make_shared<std::mutex>(), // all gameobject variables are treated as global. Shouldn't affect performance too much and avoids a bit of headache for me
                 type
             }});
             return variables.size()-1;
+        }
+
+        /*
+            GameObjects can be created in the global variable space, in which case they will be constructed with mutexes to protect their variables
+            To ensure thread safety, all internal functions of GameObjects should respect these protections before 
+        */
+        template<typename T>
+        T getVarLocked(size_t varIndex) {
+            variables[varIndex].second.mu->lock();
+            T tmp = *(T*)variables[varIndex].second.value.get();
+            variables[varIndex].second.mu->unlock();
+            return tmp;
+        }
+
+        template<typename T>
+        void setVarLocked(size_t varIndex, T value) {
+            variables[varIndex].second.mu->lock();
+            *(T*)variables[varIndex].second.value.get() = value;
+            variables[varIndex].second.mu->unlock();
         }
 
         SymbolTableValues variables;

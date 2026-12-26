@@ -1,7 +1,5 @@
-num NUM_WORKERS = 10
-
-num[NUM_WORKERS] workerOutputs
-num finishedCount = 0
+num NUM_WORKERS = 100
+GameObject tortureSubject
 
 :START: {
     repeat NUM_WORKERS # i {
@@ -12,19 +10,15 @@ num finishedCount = 0
 }
 
 :UPDATE: {
-    if $BTN_ESC || finishedCount == NUM_WORKERS {
-        :print("Results (these should all be the same value):")
-        repeat NUM_WORKERS # i {
-            :print(i + ": " + workerOutputs[i])
-        }
-
+    if $BTN_ESC {
+        :print(""+tortureSubject.x)
         return
     }
 }
 
 func worker(num id) {
-    repeat 100000 {
-        workerOutputs[id] += 1
+    repeat 10000 {
+        tortureSubject.x = id
     }
-    finishedCount += 1
+    :print("done")
 }

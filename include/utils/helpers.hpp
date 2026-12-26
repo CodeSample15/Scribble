@@ -16,6 +16,7 @@ namespace Utils {
     // Interpreter helper functions:
     void checkForAllowedDtype(Interpreter::AnyValue val, std::vector<Interpreter::EVAL_RES_TYPE> dtypes, std::shared_ptr<AST_Node> &node);
     bool isPrimitive(Interpreter::EVAL_RES_TYPE t); // returns true if the passed type is a primitive type
+    bool isLockable(Interpreter::EVAL_RES_TYPE t); // returns true if the variable type can have a lock applied to it (does not check for dimensionality)
     bool isMatrix(Interpreter::AnyValue &val);
     std::shared_ptr<void> defaultValueFor(Interpreter::EVAL_RES_TYPE);
     std::shared_ptr<void> duplicateValue(Interpreter::EVAL_RES_TYPE, std::shared_ptr<void>);

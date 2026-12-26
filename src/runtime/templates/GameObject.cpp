@@ -30,6 +30,9 @@ TemplateObjects::GameObject::GameObject() {
 TemplateObjects::GameObject::GameObject(GameObject* other) : GameObject() {
     // copy each value over from the other object
     for(auto &i : variables) {
+        // don't have to lock the current gameobject since it's still being constructed
+        lock_guard<mutex> lk(*other->GetValue(i.first).mu);
+
         switch(i.second.type) {
             case EVAL_RES_TYPE::Num:
                 *(SCRIBBLE_NUM_REP*)i.second.value.get() = *(SCRIBBLE_NUM_REP*) other->GetValue(i.first).value.get();
@@ -94,6 +97,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         // change sprite size to texture pixel size
         *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get() = loadedTexture.getSize().x;
         *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get() = loadedTexture.getSize().y;
+
         isShape = false; // we're a sprite now, not a shape
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
     } 
@@ -164,6 +168,12 @@ void TemplateObjects::GameObject::setColor(int r, int g, int b, int a) {
     b = clamp(b, 0, 255);
     a = clamp(a, 0, 255);
 
+    // acquire locks on all necessary variables so that the color change is atomic
+    lock_guard<mutex> lk1(*variables[COLORR_VAR_INDEX].second.mu);
+    lock_guard<mutex> lk2(*variables[COLORG_VAR_INDEX].second.mu);
+    lock_guard<mutex> lk3(*variables[COLORB_VAR_INDEX].second.mu);
+    lock_guard<mutex> lk4(*variables[COLORA_VAR_INDEX].second.mu);
+
     *(SCRIBBLE_NUM_REP*)variables[COLORR_VAR_INDEX].second.value.get() = r;
     *(SCRIBBLE_NUM_REP*)variables[COLORG_VAR_INDEX].second.value.get() = g;
     *(SCRIBBLE_NUM_REP*)variables[COLORB_VAR_INDEX].second.value.get() = b;
@@ -171,15 +181,20 @@ void TemplateObjects::GameObject::setColor(int r, int g, int b, int a) {
 }
 
 void TemplateObjects::GameObject::updateIcon() {
-    float x = *(SCRIBBLE_FLOAT_REP*)variables[X_VAR_INDEX].second.value.get();
-    float y = *(SCRIBBLE_FLOAT_REP*)variables[Y_VAR_INDEX].second.value.get();
-    float width = *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get();
-    float height = *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get();
-    float rot = *(SCRIBBLE_FLOAT_REP*)variables[ROTATION_VAR_INDEX].second.value.get();
-    int r = *(SCRIBBLE_NUM_REP*)variables[COLORR_VAR_INDEX].second.value.get();
-    int g = *(SCRIBBLE_NUM_REP*)variables[COLORG_VAR_INDEX].second.value.get();
-    int b = *(SCRIBBLE_NUM_REP*)variables[COLORB_VAR_INDEX].second.value.get();
-    int a = *(SCRIBBLE_NUM_REP*)variables[COLORA_VAR_INDEX].second.value.get();
+    float x = getVarLocked<SCRIBBLE_FLOAT_REP>(X_VAR_INDEX);
+    float y = getVarLocked<SCRIBBLE_FLOAT_REP>(Y_VAR_INDEX);
+    float width = getVarLocked<SCRIBBLE_FLOAT_REP>(WIDTH_VAR_INDEX);
+    float height = getVarLocked<SCRIBBLE_FLOAT_REP>(HEIGHT_VAR_INDEX);
+    float rot = getVarLocked<SCRIBBLE_FLOAT_REP>(ROTATION_VAR_INDEX);
+    int r = getVarLocked<SCRIBBLE_NUM_REP>(COLORR_VAR_INDEX);
+    int g = getVarLocked<SCRIBBLE_NUM_REP>(COLORG_VAR_INDEX);
+    int b = getVarLocked<SCRIBBLE_NUM_REP>(COLORB_VAR_INDEX);
+    int a = getVarLocked<SCRIBBLE_NUM_REP>(COLORA_VAR_INDEX);
+
+    r = clamp(r, 0, 255);
+    g = clamp(g, 0, 255);
+    b = clamp(b, 0, 255);
+    a = clamp(a, 0, 255);
 
     if(isShape) {
         auto iconShape = (sf::RectangleShape*)icon.get();

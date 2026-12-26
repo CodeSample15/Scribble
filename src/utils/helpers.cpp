@@ -23,6 +23,18 @@ bool Utils::isPrimitive(EVAL_RES_TYPE t) {
     return t == EVAL_RES_TYPE::Bool || t == EVAL_RES_TYPE::Float || t == EVAL_RES_TYPE::Num;
 }
 
+bool Utils::isLockable(EVAL_RES_TYPE t) {
+    switch(t) {
+        case Num:
+        case Float:
+        case Bool:
+        case String:
+        return true;
+        default:
+        return false;
+    }
+}
+
 bool Utils::isMatrix(Interpreter::AnyValue &val) {
     return val.dimension.size() != 1 || val.dimension[0] != 1;
 }
