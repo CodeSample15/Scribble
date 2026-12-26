@@ -21,10 +21,10 @@ num workersDone = 0
 }
 
 func worker(num id) {
-    //usesPublicGameObject test
+    usesPublicGameObject test
 
     repeat 5000 {
-        //test.foo(tortureSubject, tortureSubject.x, toBeChanged)
+        test.foo(tortureSubject, tortureSubject.x, toBeChanged)
 
         if :randRange(0, 2) == 1 {
             tortureSubject.x = id

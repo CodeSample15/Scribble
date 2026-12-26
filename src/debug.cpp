@@ -91,7 +91,7 @@ string tok_type_to_string(TOK_TYPE tok) {
     }
 }
 
-std::string AST_node_type_to_string(NODE_TYPE node) {
+string AST_node_type_to_string(NODE_TYPE node) {
     switch(node) {
         case PROGRAM: return "program";
         case PREFAB_DEF: return "prefab definition";
@@ -141,7 +141,7 @@ std::string AST_node_type_to_string(NODE_TYPE node) {
     }
 }
 
-std::string data_type_to_string(Interpreter::EVAL_RES_TYPE type) {
+string data_type_to_string(Interpreter::EVAL_RES_TYPE type) {
     switch(type) {
         case Interpreter::Num: return "num";
         case Interpreter::Float: return "float";

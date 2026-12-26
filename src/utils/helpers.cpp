@@ -238,7 +238,7 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
         for(size_t i=0; i<args.size(); i++) {
             string name = params[i].second;
 
-            // check for matricies
+            // check for matrices
             if(params[i].first.second) {
                 if(!isMatrix(args[i]))
                     throwScribbleError(root->children[1], "Expected collection, got single value", ERR_TYPE::INVALID_FUN_CALL);
@@ -280,14 +280,20 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
                         funMemTable->values.push_back({ name, args[i] });
                     }
                 } else {
+                    // big nasty hack to avoid segfaults when a thread is stopped
+                    // just throw an empty error, it doesn't matter what it contains, as long as we avoid throwing an actual error
+                    if(Interpreter::ThreadStopFlag!=nullptr && *Interpreter::ThreadStopFlag) throw ScribbleErr{};
+
                     throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first.first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
                 }
             }
             else {
+                if(Interpreter::ThreadStopFlag!=nullptr && *Interpreter::ThreadStopFlag) throw ScribbleErr{};
                 throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first.first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
             }
         }
     } else {
+        if(Interpreter::ThreadStopFlag!=nullptr && *Interpreter::ThreadStopFlag) throw ScribbleErr{};
         throwScribbleError(root->children[0], "Invalid number of arguments. Expected: " + to_string(params.size()) + ", got: " + to_string(args.size()), ERR_TYPE::INVALID_FUN_CALL);  
     }
 
