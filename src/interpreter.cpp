@@ -15,7 +15,7 @@ using namespace std;
 
 SymbolTableValues Interpreter::BuiltInVariables;
 
-shared_ptr<bool> Interpreter::ThreadStopFlag = nullptr;
+shared_ptr<atomic<bool>> Interpreter::ThreadStopFlag = nullptr;
 shared_ptr<thread::id> Interpreter::MainThreadID = nullptr;
 
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
@@ -52,7 +52,7 @@ void Interpreter::InitRuntime() {
 }
 
 AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
-    if(ThreadStopFlag != nullptr && *ThreadStopFlag) 
+    if(ThreadStopFlag != nullptr && *ThreadStopFlag)
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::RETURN};
 
     if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) 
@@ -86,7 +86,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             if(UpdateFunction==nullptr) throwScribbleError(root, ":UPDATE: function", ERR_TYPE::MISSING_REQUIRED);
             
             // Initialize global flag that tells threads that the main thread is active (needs to happen before tmanager is started)
-            ThreadStopFlag = make_shared<bool>(false);
+            ThreadStopFlag = make_shared<atomic<bool>>(false);
             MainThreadID = make_shared<thread::id>(this_thread::get_id());
             Utils::ContextManager autoStopCtx([]{ 
                 *ThreadStopFlag=true;
@@ -505,8 +505,17 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
         case NODE_TYPE::BODY:
             for(auto& node : root->children) {
-                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) 
+                if(this_thread::get_id() == *MainThreadID) {
+                    // log("body");
+                    // log(to_string(returnContext->type == EVAL_RES_TYPE::None));
+                }
+                if(returnContext != nullptr && returnContext->type != EVAL_RES_TYPE::None) {
+                    // log("exiting said body");
                     return *returnContext;
+                }
+
+                if(ThreadStopFlag != nullptr && *ThreadStopFlag)
+                    return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::RETURN};
 
                 MutexPtrVec ownedLocksTmp;
                 eval(node, returnContext, ownedLocksTmp, memTable);

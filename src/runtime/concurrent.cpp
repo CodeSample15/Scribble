@@ -22,11 +22,9 @@ void Concurrent::ThreadManager::start() {
 
 void Concurrent::ThreadManager::stop() {
     if(managerThreadRunning) {
-        managerThread.join();
-
         if(threads.size() > 0) log("[ThreadManager] Stopping threads...");
-        for(auto &t : threads)
-            t.join();
+
+        managerThread.join();
         managerThreadRunning = false;
     }
 }
@@ -68,9 +66,11 @@ void Concurrent::ThreadManager::managerThreadFunc() {
                     MutexPtrVec ownedLocksTmp;
                     Interpreter::eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
                 } catch(ScribbleErr &e) {
-                    logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
-                    string emptySrc = "";
-                    PrintSErrMessage(e, emptySrc);
+                    if(Interpreter::ThreadStopFlag == nullptr || !*Interpreter::ThreadStopFlag) {
+                        logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
+                        string emptySrc = "";
+                        PrintSErrMessage(e, emptySrc);
+                    }
                 }
 
                 *donePtr = true;
@@ -88,4 +88,10 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             }
         }
     }
+
+    log("joining threads");
+    // join all hanging threads
+    for(auto &t : threads)
+        t.join();
+    log("joined");
 }
