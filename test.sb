@@ -1,5 +1,10 @@
+// multithreading stress test
+
 num NUM_WORKERS = 100
 GameObject tortureSubject
+num toBeChanged = 0
+
+num workersDone = 0
 
 :START: {
     repeat NUM_WORKERS # i {
@@ -10,15 +15,39 @@ GameObject tortureSubject
 }
 
 :UPDATE: {
-    if $BTN_ESC {
+    if $BTN_ESC || workersDone == NUM_WORKERS {
         :print(""+tortureSubject.x)
         return
     }
+
+    tortureSubject.draw()
 }
 
 func worker(num id) {
-    repeat 10000 {
-        tortureSubject.x = id
+    usesPublicGameObject test
+
+    repeat 5000 {
+        test.foo(tortureSubject, tortureSubject.x, toBeChanged)
+
+        if :randRange(0, 2) == 1 {
+            tortureSubject.x = id
+        }
+        else if :randRange(0, 2) == 1 {
+            tortureSubject.y = id
+        } else {
+            tortureSubject.color_r = id
+            tortureSubject.color_g = 255 - id
+        }
     }
+    workersDone += 1
     :print("done")
+}
+
+prefab usesPublicGameObject {
+    func foo(GameObject other, num x, num y) {
+        other.x = tortureSubject.x
+        x = 5
+        y = 5
+        toBeChanged = 5
+    }
 }
