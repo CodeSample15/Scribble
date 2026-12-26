@@ -1,0 +1,30 @@
+num NUM_WORKERS = 10
+
+num[NUM_WORKERS] workerOutputs
+num finishedCount = 0
+
+:START: {
+    repeat NUM_WORKERS # i {
+        :async("worker", i)
+    }
+
+    :print("waiting...")
+}
+
+:UPDATE: {
+    if $BTN_ESC || finishedCount == NUM_WORKERS {
+        :print("Results (these should all be the same value):")
+        repeat NUM_WORKERS # i {
+            :print(i + ": " + workerOutputs[i])
+        }
+
+        return
+    }
+}
+
+func worker(num id) {
+    repeat 100000 {
+        workerOutputs[id] += 1
+    }
+    finishedCount += 1
+}

@@ -22,11 +22,9 @@ void Concurrent::ThreadManager::start() {
 
 void Concurrent::ThreadManager::stop() {
     if(managerThreadRunning) {
-        managerThread.join();
-
         if(threads.size() > 0) log("[ThreadManager] Stopping threads...");
-        for(auto &t : threads)
-            t.join();
+
+        managerThread.join();
         managerThreadRunning = false;
     }
 }
@@ -49,7 +47,7 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             shared_ptr<queue_node> next;
             do {
                 next = atomic_load(&threadQueue);
-            } while(!atomic_compare_exchange_weak(&threadQueue, &next, next->next));
+            } while(next!=nullptr && !atomic_compare_exchange_weak(&threadQueue, &next, next->next));
 
             // extract information from popped item
             auto root = next->rootNode;
@@ -65,11 +63,15 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             threads.push_back(thread([donePtr, root, funcStack, funcName] {
                 try {
                     auto returnCtx = make_shared<Interpreter::AnyValue>();
-                    Interpreter::eval(root->children[root->children.size()-1], returnCtx, nullptr, funcStack);
+                    returnCtx->type = Interpreter::EVAL_RES_TYPE::EMPTY;
+                    MutexPtrVec ownedLocksTmp;
+                    Interpreter::eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
                 } catch(ScribbleErr &e) {
-                    logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
-                    string emptySrc = "";
-                    PrintSErrMessage(e, emptySrc);
+                    if(Interpreter::ThreadStopFlag == nullptr || !*Interpreter::ThreadStopFlag) {
+                        logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
+                        string emptySrc = "";
+                        PrintSErrMessage(e, emptySrc);
+                    }
                 }
 
                 *donePtr = true;
@@ -87,4 +89,8 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             }
         }
     }
+
+    // join all hanging threads
+    for(auto &t : threads)
+        t.join();
 }

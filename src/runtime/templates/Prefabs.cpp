@@ -3,7 +3,7 @@
 #include "err.hpp"
 #include "debug.hpp"
 
-#define NOVALUE AnyValue{{}, nullptr, EVAL_RES_TYPE::None}
+#define NOVALUE AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None}
 
 using namespace std;
 using namespace Interpreter;
@@ -28,11 +28,15 @@ TemplateObjects::Prefab::Prefab(Prefab* other) {
         AnyValue copiedVal;
         copiedVal.type = otherAnyVal.type;
         copiedVal.dimension = otherAnyVal.dimension;
+        copiedVal.mu = nullptr;
 
         if(Utils::isMatrix(otherAnyVal))
-            copiedVal.value = Utils::duplicateMatrix(otherAnyVal.dimension, otherAnyVal.type, otherAnyVal.value);
-        else
+            copiedVal.value = Utils::duplicateMatrix(otherAnyVal.dimension, otherAnyVal.type, otherAnyVal.value, true);
+        else {
+            if(Utils::isLockable(copiedVal.type))
+                copiedVal.mu = make_shared<mutex>();
             copiedVal.value = Utils::duplicateValue(otherAnyVal.type, otherAnyVal.value);
+        }
             
         variables.push_back({name, copiedVal});
     }
@@ -57,10 +61,15 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
 
     // create the function return context
     auto funcReturnCtx = make_shared<AnyValue>();
-    funcReturnCtx->type = EVAL_RES_TYPE::None;
+    funcReturnCtx->type = EVAL_RES_TYPE::EMPTY;
 
-    // execute the function
-    return eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, nullptr, funMemTable);
+    // execute the function body
+    MutexPtrVec ownedLocksTmp;
+    eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+
+    // we need to return the value stored in the return context since the eval statement above runs a body. Bodies don't return anything, but they do set the
+    // return context if `return` is called.
+    return *funcReturnCtx;
 }
 
 AnyValue TemplateObjects::Prefab::GetValue(string name) {
@@ -77,6 +86,14 @@ void TemplateObjects::Prefab::registerNewPrefab(string name, SymbolTableValues v
     // TODO: this method isn't going to work when we have file imports
     if(ValidDTypes.find(name)!=ValidDTypes.end())
         throw ScribbleErr{0,0,"Prefab '" + name + "' is already defined",ERR_TYPE::BAD_NAME};
+
+    // check to see which variables need locks
+    for(auto &v : variables) {
+        if(!Utils::isMatrix(v.second) && Utils::isLockable(v.second.type))
+            v.second.mu = make_shared<mutex>();
+        else
+            v.second.mu = nullptr;
+    }
 
     definedPrefabs.insert({name, {variables, functions}});
     Interpreter::ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});

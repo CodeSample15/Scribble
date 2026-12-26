@@ -15,7 +15,7 @@ TemplateObjects::GameObject::GameObject() {
     WIDTH_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("width", EVAL_RES_TYPE::Float, OBJECT_DEFAULT_WIDTH);
     HEIGHT_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("height", EVAL_RES_TYPE::Float, OBJECT_DEFAULT_HEIGHT);
     ROTATION_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("rotation", EVAL_RES_TYPE::Float, 0);
-    VISIBLE_VAR_INDEX = newVariable<bool>("x", EVAL_RES_TYPE::Bool, true);
+    VISIBLE_VAR_INDEX = newVariable<bool>("visible", EVAL_RES_TYPE::Bool, true);
     COLORR_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_r", EVAL_RES_TYPE::Num, 255);
     COLORG_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_g", EVAL_RES_TYPE::Num, 255);
     COLORB_VAR_INDEX = newVariable<SCRIBBLE_NUM_REP>("color_b", EVAL_RES_TYPE::Num, 255);
@@ -30,6 +30,9 @@ TemplateObjects::GameObject::GameObject() {
 TemplateObjects::GameObject::GameObject(GameObject* other) : GameObject() {
     // copy each value over from the other object
     for(auto &i : variables) {
+        // don't have to lock the current gameobject since it's still being constructed
+        lock_guard<mutex> lk(*other->GetValue(i.first).mu);
+
         switch(i.second.type) {
             case EVAL_RES_TYPE::Num:
                 *(SCRIBBLE_NUM_REP*)i.second.value.get() = *(SCRIBBLE_NUM_REP*) other->GetValue(i.first).value.get();
@@ -52,7 +55,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         Utils::ASSERT_MAIN_THREAD("draw");
         
         Graphics::drawObj(this);
-        return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
     } 
     else if(name == "setColor") {
         if(args.size() < 3 || args.size() > 4) throw ScribbleErr{0, 0, "setColor expected 3-4 args: (r, g, b, a=255)", ERR_TYPE::INVALID_FUN_CALL};
@@ -72,7 +75,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
             throw ScribbleErr{0,0,"Incorrect vartype passed: "+e.msg,ERR_TYPE::INVALID_FUN_CALL};
         }
         
-        return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};   
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};   
     } 
     else if(name == "setIcon") {
         if(args.size() != 1) 
@@ -94,8 +97,9 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         // change sprite size to texture pixel size
         *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get() = loadedTexture.getSize().x;
         *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get() = loadedTexture.getSize().y;
+
         isShape = false; // we're a sprite now, not a shape
-        return AnyValue{{}, nullptr, EVAL_RES_TYPE::None};
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
     } 
     else if(name == "isTouching") {
         if(args.size() != 1)
@@ -126,7 +130,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         if(thisBounds.findIntersection(otherBounds))
             touching = true;
 
-        return AnyValue{{1}, make_shared<bool>(touching), EVAL_RES_TYPE::Bool};
+        return AnyValue{{1}, make_shared<bool>(touching), nullptr, EVAL_RES_TYPE::Bool};
     } 
     // else if(name == "setPointCount") {
     //     if(args.size() != 1)
@@ -164,6 +168,12 @@ void TemplateObjects::GameObject::setColor(int r, int g, int b, int a) {
     b = clamp(b, 0, 255);
     a = clamp(a, 0, 255);
 
+    // acquire locks on all necessary variables so that the color change is atomic
+    lock_guard<mutex> lk1(*variables[COLORR_VAR_INDEX].second.mu);
+    lock_guard<mutex> lk2(*variables[COLORG_VAR_INDEX].second.mu);
+    lock_guard<mutex> lk3(*variables[COLORB_VAR_INDEX].second.mu);
+    lock_guard<mutex> lk4(*variables[COLORA_VAR_INDEX].second.mu);
+
     *(SCRIBBLE_NUM_REP*)variables[COLORR_VAR_INDEX].second.value.get() = r;
     *(SCRIBBLE_NUM_REP*)variables[COLORG_VAR_INDEX].second.value.get() = g;
     *(SCRIBBLE_NUM_REP*)variables[COLORB_VAR_INDEX].second.value.get() = b;
@@ -171,15 +181,20 @@ void TemplateObjects::GameObject::setColor(int r, int g, int b, int a) {
 }
 
 void TemplateObjects::GameObject::updateIcon() {
-    float x = *(SCRIBBLE_FLOAT_REP*)variables[X_VAR_INDEX].second.value.get();
-    float y = *(SCRIBBLE_FLOAT_REP*)variables[Y_VAR_INDEX].second.value.get();
-    float width = *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get();
-    float height = *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get();
-    float rot = *(SCRIBBLE_FLOAT_REP*)variables[ROTATION_VAR_INDEX].second.value.get();
-    int r = *(SCRIBBLE_NUM_REP*)variables[COLORR_VAR_INDEX].second.value.get();
-    int g = *(SCRIBBLE_NUM_REP*)variables[COLORG_VAR_INDEX].second.value.get();
-    int b = *(SCRIBBLE_NUM_REP*)variables[COLORB_VAR_INDEX].second.value.get();
-    int a = *(SCRIBBLE_NUM_REP*)variables[COLORA_VAR_INDEX].second.value.get();
+    float x = getVarLocked<SCRIBBLE_FLOAT_REP>(X_VAR_INDEX);
+    float y = getVarLocked<SCRIBBLE_FLOAT_REP>(Y_VAR_INDEX);
+    float width = getVarLocked<SCRIBBLE_FLOAT_REP>(WIDTH_VAR_INDEX);
+    float height = getVarLocked<SCRIBBLE_FLOAT_REP>(HEIGHT_VAR_INDEX);
+    float rot = getVarLocked<SCRIBBLE_FLOAT_REP>(ROTATION_VAR_INDEX);
+    int r = getVarLocked<SCRIBBLE_NUM_REP>(COLORR_VAR_INDEX);
+    int g = getVarLocked<SCRIBBLE_NUM_REP>(COLORG_VAR_INDEX);
+    int b = getVarLocked<SCRIBBLE_NUM_REP>(COLORB_VAR_INDEX);
+    int a = getVarLocked<SCRIBBLE_NUM_REP>(COLORA_VAR_INDEX);
+
+    r = clamp(r, 0, 255);
+    g = clamp(g, 0, 255);
+    b = clamp(b, 0, 255);
+    a = clamp(a, 0, 255);
 
     if(isShape) {
         auto iconShape = (sf::RectangleShape*)icon.get();

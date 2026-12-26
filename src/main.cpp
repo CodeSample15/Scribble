@@ -51,7 +51,8 @@ int main(int argc, char** argv) {
         cout << endl;
 
         cout << "Running program" << endl;
-        Interpreter::eval(make_shared<AST_Node>(AST), nullptr);
+        MutexPtrVec ownedLocksTmp;
+        Interpreter::eval(make_shared<AST_Node>(AST), nullptr, ownedLocksTmp);
     }
     catch (ScribbleErr e) {
         PrintSErrMessage(e, input);

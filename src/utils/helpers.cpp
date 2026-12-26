@@ -23,6 +23,18 @@ bool Utils::isPrimitive(EVAL_RES_TYPE t) {
     return t == EVAL_RES_TYPE::Bool || t == EVAL_RES_TYPE::Float || t == EVAL_RES_TYPE::Num;
 }
 
+bool Utils::isLockable(EVAL_RES_TYPE t) {
+    switch(t) {
+        case Num:
+        case Float:
+        case Bool:
+        case String:
+        return true;
+        default:
+        return false;
+    }
+}
+
 bool Utils::isMatrix(Interpreter::AnyValue &val) {
     return val.dimension.size() != 1 || val.dimension[0] != 1;
 }
@@ -75,7 +87,7 @@ shared_ptr<void> Utils::duplicateValue(EVAL_RES_TYPE type, shared_ptr<void> val)
 }
 
 // similar to newArrayOfShape below, recursively traverse array and copy the values in the array
-std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dtype, shared_ptr<void> val) {
+std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dtype, shared_ptr<void> val, bool isGlobal) {
     auto arr = make_shared<vector<AnyValue>>();
     auto start = shape.begin()+1;
     vector<int> subShape(start, shape.end());
@@ -87,12 +99,14 @@ std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dt
             arr->push_back(AnyValue {
                 {1},
                 duplicateValue(dtype, subMatrix[i].value),
+                isGlobal ? make_shared<mutex>() : nullptr,
                 dtype
             });
         } else {
             arr->push_back(AnyValue {
                 subShape,
-                duplicateMatrix(subShape, dtype, subMatrix[i].value),
+                duplicateMatrix(subShape, dtype, subMatrix[i].value, isGlobal),
+                nullptr,
                 dtype
             });
         }
@@ -102,7 +116,7 @@ std::shared_ptr<void> Utils::duplicateMatrix(vector<int> shape, EVAL_RES_TYPE dt
 }
 
 // recursive method of creating a new <<matrix of variable size
-shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype) {
+shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype, bool isGlobal) {
     auto arr = make_shared<vector<AnyValue>>();
     auto start = shape.begin()+1;
     vector<int> sub(start, shape.end());
@@ -112,12 +126,14 @@ shared_ptr<void> Utils::newArrayOfShape(vector<int> shape, EVAL_RES_TYPE dtype) 
             arr->push_back(AnyValue {
                 {1},
                 defaultValueFor(dtype),
+                isGlobal ? make_shared<mutex>() : nullptr,
                 dtype
             });
         } else {
             arr->push_back(AnyValue {
                 sub,
-                newArrayOfShape(sub, dtype),
+                newArrayOfShape(sub, dtype, isGlobal),
+                nullptr,
                 dtype
             });
         }
@@ -200,10 +216,10 @@ void Utils::castAndAssign(AnyValue &val, double newVal, bool inPlace) {
     }
 }
 
-void Utils::indexVariable(AnyValue* val, AST_Node* idx, shared_ptr<vector<size_t>> ownedGlobalVariables, shared_ptr<SymbolTable> memTable) {
+void Utils::indexVariable(AnyValue* val, AST_Node* idx, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     vector<int> index;
     for(auto &indexNode : idx->children) {
-        AnyValue dim = eval(indexNode, nullptr, ownedGlobalVariables, memTable);
+        AnyValue dim = eval(indexNode, nullptr, ownedLocks, memTable);
         index.push_back(
             extractNumValue(dim, indexNode)
         );
@@ -222,7 +238,7 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
         for(size_t i=0; i<args.size(); i++) {
             string name = params[i].second;
 
-            // check for matricies
+            // check for matrices
             if(params[i].first.second) {
                 if(!isMatrix(args[i]))
                     throwScribbleError(root->children[1], "Expected collection, got single value", ERR_TYPE::INVALID_FUN_CALL);
@@ -231,7 +247,8 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
                     AnyValue copy;
                     copy.dimension = args[i].dimension;
                     copy.type = args[i].type;
-                    copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value);
+                    copy.mu = nullptr;
+                    copy.value = duplicateMatrix(args[i].dimension, args[i].type, args[i].value, false);
 
                     funMemTable->values.push_back({ name, copy });
                 } else {
@@ -263,14 +280,20 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
                         funMemTable->values.push_back({ name, args[i] });
                     }
                 } else {
+                    // big nasty hack to avoid segfaults when a thread is stopped
+                    // just throw an empty error, it doesn't matter what it contains, as long as we avoid throwing an actual error
+                    if(Interpreter::ThreadStopFlag!=nullptr && *Interpreter::ThreadStopFlag) throw ScribbleErr{};
+
                     throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first.first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
                 }
             }
             else {
+                if(Interpreter::ThreadStopFlag!=nullptr && *Interpreter::ThreadStopFlag) throw ScribbleErr{};
                 throwScribbleError(root->children[1], "Expected type '" + data_type_to_string(params[i].first.first) + "', got '" + data_type_to_string(args[i].type) + "'", ERR_TYPE::BAD_TYPE);
             }
         }
     } else {
+        if(Interpreter::ThreadStopFlag!=nullptr && *Interpreter::ThreadStopFlag) throw ScribbleErr{};
         throwScribbleError(root->children[0], "Invalid number of arguments. Expected: " + to_string(params.size()) + ", got: " + to_string(args.size()), ERR_TYPE::INVALID_FUN_CALL);  
     }
 

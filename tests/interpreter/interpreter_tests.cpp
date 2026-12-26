@@ -52,10 +52,12 @@ void test_function(string funName, shared_ptr<AST_Node> program) {
         if(function->type == NODE_TYPE::FUNCTION_DEF && function->children[0]->tok->lexeme == funName) {
             try {
                 auto rtnCtx = make_shared<Interpreter::AnyValue>();
+                rtnCtx->type = Interpreter::EVAL_RES_TYPE::EMPTY;
+                MutexPtrVec ownedLocksTmp;
                 Interpreter::eval(
                     function->children[1], // evaluate the body of the function
                     rtnCtx,
-                    nullptr,
+                    ownedLocksTmp,
                     make_shared<Interpreter::SymbolTable>());
                 
                 if(rtnCtx == nullptr)
