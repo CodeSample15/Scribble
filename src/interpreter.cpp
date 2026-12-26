@@ -517,7 +517,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                     return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
 
                 MutexPtrVec ownedLocksTmp;
-                eval(node, returnContext, ownedLocksTmp, memTable);
+                try {
+                    eval(node, returnContext, ownedLocksTmp, memTable);
+                } catch(ScribbleErr &e) {
+                    clearLocks(ownedLocksTmp);
+                    throw e;
+                }
 
                 // clear locks on any global variables claimed by this line
                 clearLocks(ownedLocksTmp);

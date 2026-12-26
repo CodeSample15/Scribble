@@ -47,7 +47,7 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             shared_ptr<queue_node> next;
             do {
                 next = atomic_load(&threadQueue);
-            } while(!atomic_compare_exchange_weak(&threadQueue, &next, next->next));
+            } while(next!=nullptr && !atomic_compare_exchange_weak(&threadQueue, &next, next->next));
 
             // extract information from popped item
             auto root = next->rootNode;
@@ -90,9 +90,7 @@ void Concurrent::ThreadManager::managerThreadFunc() {
         }
     }
 
-    log("joining threads");
     // join all hanging threads
     for(auto &t : threads)
         t.join();
-    log("joined");
 }
