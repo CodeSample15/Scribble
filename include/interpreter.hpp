@@ -22,15 +22,15 @@
 
 namespace Interpreter {
     enum EVAL_RES_TYPE : uint8_t {
-        None,
+        EMPTY, // This value is completely empty, not 
 
+        None,
         Num,
         Float,
         Bool,
         String,
         GameObject,
         Prefab,
-        RETURN, // for returning from a function without a value. TODO: change this logic this is confusing af to read
     };
 
     struct AnyValue {
