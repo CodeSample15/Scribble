@@ -29,6 +29,7 @@ typedef enum {
     INVALID_OPERATION,  // invalid operation
     BAD_NAME,           // bad name for value
     OOB,                // out of bounds
+    FILE_ERROR,               // file error (unable to open, bad path, etc)
     ILLEGAL_CALL        // call to a function that isn't supposed to happen
 } ERR_TYPE;
 

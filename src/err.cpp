@@ -63,6 +63,8 @@ string errmsg(ERR_TYPE t) {
             return "Bad name for value";
         case ERR_TYPE::OOB:
             return "Out of bounds";
+        case ERR_TYPE::FILE_ERROR:
+            return "File error";
         case ERR_TYPE::ILLEGAL_CALL:
             return "Illegal function call";
         default:

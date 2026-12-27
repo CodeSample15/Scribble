@@ -29,6 +29,7 @@ namespace Interpreter {
         Float,
         Bool,
         String,
+        Texture,
         GameObject,
         Prefab,
     };

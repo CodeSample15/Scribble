@@ -45,6 +45,7 @@ void Interpreter::InitRuntime() {
         {"float", EVAL_RES_TYPE::Float},
         {"bool", EVAL_RES_TYPE::Bool},
         {"string", EVAL_RES_TYPE::String},
+        {"Texture", EVAL_RES_TYPE::Texture},
         {"GameObject", EVAL_RES_TYPE::GameObject},
     };
 
@@ -309,6 +310,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             AnyValue targetRef = eval(root->children[0], returnContext, ownedLocks, memTable);
             if(isMatrix(targetRef))
                 throwScribbleError(root->children[1], "Cannot assign value to collection", ERR_TYPE::BAD_TYPE);
+            acquireLock(targetRef.mu, ownedLocks);
 
             // =, +=, -=, etc
             TOK_TYPE assignOp = root->children[1]->tok->type;
@@ -353,6 +355,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                         *(string*)targetRef.value.get() = *(string*)assignValue.value.get();
                     }
                 }
+            }
+            else if(targetRef.type == EVAL_RES_TYPE::Texture && assignValue.type == EVAL_RES_TYPE::String) {
+                // Textures can only be assigned to new values through strings
+                string path = *(string*)assignValue.value.get();
+                if(!((sf::Texture*)targetRef.value.get())->loadFromFile(path))
+                    throwScribbleError(root->children[2], "Unable to load texture from file '" + path + "'", ERR_TYPE::FILE_ERROR);
             }
             else {
                 throwScribbleError(root->children[2], "Variable type '" + data_type_to_string(targetRef.type) + "' does not match '" + data_type_to_string(assignValue.type) + "'", ERR_TYPE::INVALID_ASSIGNMENT);
