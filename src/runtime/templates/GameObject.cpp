@@ -9,7 +9,7 @@ using namespace std;
 using namespace TemplateObjects;
 using namespace Interpreter;
 
-TemplateObjects::GameObject::GameObject() {
+TemplateObjects::GameObject::GameObject() : fieldMutex(make_shared<mutex>()) {
     X_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("x", EVAL_RES_TYPE::Float, 0);
     Y_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("y", EVAL_RES_TYPE::Float, 0);
     WIDTH_VAR_INDEX = newVariable<SCRIBBLE_FLOAT_REP>("width", EVAL_RES_TYPE::Float, OBJECT_DEFAULT_WIDTH);
@@ -79,24 +79,31 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
     } 
     else if(name == "setIcon") {
         if(args.size() != 1) 
-            throw ScribbleErr{0, 0, "setIcon expected 1 arg: (iconPath: string)", ERR_TYPE::INVALID_FUN_CALL};
+            throw ScribbleErr{0, 0, "setIcon expected 1 arg: (iconPath: string | texture: Texture)", ERR_TYPE::INVALID_FUN_CALL};
         if(Utils::isMatrix(args[0]))
             throw ScribbleErr{0, 0, "Expected singular value, got collection", ERR_TYPE::INVALID_FUN_CALL};
-        if(args[0].type != EVAL_RES_TYPE::String) 
-            throw ScribbleErr{0, 0, "Expected string arg", ERR_TYPE::INVALID_FUN_CALL};
+        if(args[0].type != EVAL_RES_TYPE::Texture && args[0].type != EVAL_RES_TYPE::String) 
+            throw ScribbleErr{0, 0, "Expected 'string' or 'Texture'", ERR_TYPE::INVALID_FUN_CALL};
 
-        string path = *(string*)args[0].value.get();
+        // we're changing the fields, lock it down
+        lock_guard<mutex> lk(*fieldMutex);
 
-        if(!loadedTexture.loadFromFile(path))
-            throw ScribbleErr{0, 0, "Unable to load " + path, ERR_TYPE::INVALID_FUN_CALL};
+        if(args[0].type == EVAL_RES_TYPE::String) {
+            string path = *(string*)args[0].value.get();
+
+            if(!loadedTexture.loadFromFile(path))
+                throw ScribbleErr{0, 0, "Unable to load " + path, ERR_TYPE::INVALID_FUN_CALL};
+        } else {
+            loadedTexture.swap(*(sf::Texture*)args[0].value.get());
+        }
 
         // update the sprite to use the new loaded texture
         if(isShape)
             icon = make_shared<sf::Sprite>(loadedTexture);
 
         // change sprite size to texture pixel size
-        *(SCRIBBLE_FLOAT_REP*)variables[WIDTH_VAR_INDEX].second.value.get() = loadedTexture.getSize().x;
-        *(SCRIBBLE_FLOAT_REP*)variables[HEIGHT_VAR_INDEX].second.value.get() = loadedTexture.getSize().y;
+        setVarLocked<SCRIBBLE_FLOAT_REP>(WIDTH_VAR_INDEX, loadedTexture.getSize().x);
+        setVarLocked<SCRIBBLE_FLOAT_REP>(HEIGHT_VAR_INDEX, loadedTexture.getSize().y);
 
         isShape = false; // we're a sprite now, not a shape
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
@@ -113,6 +120,9 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
 
         sf::FloatRect thisBounds;
         sf::FloatRect otherBounds;
+
+        lock_guard<mutex> lk(*fieldMutex);
+        lock_guard<mutex> otherlk(*other->fieldMutex);
 
         // determine what we need to cast the icons to for this object and the other
         if(isShape)
@@ -195,6 +205,8 @@ void TemplateObjects::GameObject::updateIcon() {
     g = clamp(g, 0, 255);
     b = clamp(b, 0, 255);
     a = clamp(a, 0, 255);
+
+    lock_guard<mutex> lk(*fieldMutex);
 
     if(isShape) {
         auto iconShape = (sf::RectangleShape*)icon.get();

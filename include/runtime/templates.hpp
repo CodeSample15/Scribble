@@ -77,6 +77,8 @@ namespace TemplateObjects {
         }
 
         SymbolTableValues variables;
+
+        std::shared_ptr<std::mutex> fieldMutex; // used to lock all object fields
         bool isShape; // whether this is an image or a shape (determines how icon should be casted when editing the icon's properties)
         sf::Texture loadedTexture;
 
@@ -98,6 +100,7 @@ namespace TemplateObjects {
     private:
         static std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> definedPrefabs;
 
+        std::shared_ptr<std::mutex> fieldMutex;
         std::string type;
         SymbolTableValues variables;
         UserDefinedFuncMap functions;
