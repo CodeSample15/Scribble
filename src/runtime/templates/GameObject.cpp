@@ -77,9 +77,9 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};   
     } 
-    else if(name == "setIcon") {
+    else if(name == "setTexture") {
         if(args.size() != 1) 
-            throw ScribbleErr{0, 0, "setIcon expected 1 arg: (iconPath: string | texture: Texture)", ERR_TYPE::INVALID_FUN_CALL};
+            throw ScribbleErr{0, 0, "setTexture expected 1 arg: (texturePath: string | texture: Texture)", ERR_TYPE::INVALID_FUN_CALL};
         if(Utils::isMatrix(args[0]))
             throw ScribbleErr{0, 0, "Expected singular value, got collection", ERR_TYPE::INVALID_FUN_CALL};
         if(args[0].type != EVAL_RES_TYPE::Texture && args[0].type != EVAL_RES_TYPE::String) 
@@ -110,11 +110,11 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
     } 
     else if(name == "isTouching") {
         if(args.size() != 1)
-            throw ScribbleErr{0, 0, "isTouching expected 1 arg: (iconPath: GameObject)", ERR_TYPE::INVALID_FUN_CALL};
+            throw ScribbleErr{0, 0, "isTouching expected 1 arg: (other: GameObject)", ERR_TYPE::INVALID_FUN_CALL};
         if(Utils::isMatrix(args[0]))
             throw ScribbleErr{0, 0, "Expected singular value, got collection", ERR_TYPE::INVALID_FUN_CALL};
         if(args[0].type != EVAL_RES_TYPE::GameObject)
-            throw ScribbleErr{0, 0, "Expected GameObject arg", ERR_TYPE::INVALID_FUN_CALL};
+            throw ScribbleErr{0, 0, "Expected GameObject", ERR_TYPE::INVALID_FUN_CALL};
 
         GameObject* other = (GameObject*)args[0].value.get();
 

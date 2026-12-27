@@ -11,7 +11,7 @@ Texture playerTexture = "../examples/loading_images/images/Stick_Figure.png"
     }
 
     if $BTN_A {
-        player.setIcon(playerTexture)
+        player.setTexture(playerTexture)
     }
 
     player.draw()
@@ -20,6 +20,6 @@ Texture playerTexture = "../examples/loading_images/images/Stick_Figure.png"
 [coroutine]
 func whatever() {
     while true {
-        player.setIcon(playerTexture)
+        player.setTexture(playerTexture)
     }
 }
