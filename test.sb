@@ -1,9 +1,8 @@
 GameObject player
-Texture playerTexture
+Texture playerTexture = "../examples/loading_images/images/Stick_Figure.png"
 
 :START: {
-    playerTexture = "../examples/loading_images/images/Stick_Figure.png"
-    player.setIcon(playerTexture);
+    
 }
 
 :UPDATE: {
@@ -11,5 +10,16 @@ Texture playerTexture
         return
     }
 
+    if $BTN_A {
+        player.setIcon(playerTexture)
+    }
+
     player.draw()
+}
+
+[coroutine]
+func whatever() {
+    while true {
+        player.setIcon(playerTexture)
+    }
 }

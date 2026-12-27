@@ -254,7 +254,17 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 if(i < root->children.size()) {
                     // User specified a starting value, assign it to the value
                     val = eval(root->children[i], returnContext, ownedLocks, memTable);
-                    checkForAllowedDtype(val, {dtype}, root->children[i]);
+
+                    // check for special cases
+                    if(dtype == EVAL_RES_TYPE::Texture && val.type == EVAL_RES_TYPE::String) {
+                        string path = *(string*)val.value.get();
+                        val.value = defaultValueFor(dtype);
+                        val.type = EVAL_RES_TYPE::Texture;
+                        if(!((sf::Texture*)val.value.get())->loadFromFile(path))
+                            throwScribbleError(root->children[2], "Unable to load texture from file '" + path + "'", ERR_TYPE::FILE_ERROR);
+                    }
+                    else
+                        checkForAllowedDtype(val, {dtype}, root->children[i]);
                 } 
                 else {
                     // IMPORTANT: any VariableWithProperties object SHOULD NOT have a global lock. Each property will be fine-grained locked
