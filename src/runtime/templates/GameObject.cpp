@@ -30,7 +30,7 @@ TemplateObjects::GameObject::GameObject() : fieldMutex(make_shared<mutex>()) {
 TemplateObjects::GameObject::GameObject(GameObject* other) : GameObject() {
     // copy each value over from the other object
     for(auto &i : variables) {
-        // don't have to lock the current gameobject since it's still being constructed
+        // don't have to lock the current GameObject since it's still being constructed
         lock_guard<mutex> lk(*other->GetValue(i.first).mu);
 
         switch(i.second.type) {
@@ -94,16 +94,13 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
             if(!loadedTexture.loadFromFile(path))
                 throw ScribbleErr{0, 0, "Unable to load " + path, ERR_TYPE::INVALID_FUN_CALL};
         } else {
-            loadedTexture.swap(*(sf::Texture*)args[0].value.get());
+            sf::Texture copy(*(sf::Texture*)args[0].value.get());
+            loadedTexture.swap(copy);
         }
 
         // update the sprite to use the new loaded texture
         if(isShape)
             icon = make_shared<sf::Sprite>(loadedTexture);
-
-        // change sprite size to texture pixel size
-        setVarLocked<SCRIBBLE_FLOAT_REP>(WIDTH_VAR_INDEX, loadedTexture.getSize().x);
-        setVarLocked<SCRIBBLE_FLOAT_REP>(HEIGHT_VAR_INDEX, loadedTexture.getSize().y);
 
         isShape = false; // we're a sprite now, not a shape
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};

@@ -5,6 +5,9 @@ GameObject player
     repeat 6 # i {
         frames[i] = "images/tile00" + i + ".png"
     }
+
+    player.width = 500
+    player.height = 500
 }
 
 :UPDATE: {
@@ -19,10 +22,7 @@ GameObject player
 func animation() {
     num index
     while true {
-        //:print("index")
         player.setTexture(frames[index])
-        player.width *= 10
-        player.height *= 10
 
         index += 1
         if index >= 6 {
