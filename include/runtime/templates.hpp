@@ -105,4 +105,16 @@ namespace TemplateObjects {
         SymbolTableValues variables;
         UserDefinedFuncMap functions;
     };
+
+    class Text : VariableWithProperties {
+    public:
+        Text();
+        Text(Text* other);
+
+        Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args);
+        Interpreter::AnyValue GetValue(std::string name);
+
+    private:
+        sf::Text text;
+    };
 }
