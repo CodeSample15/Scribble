@@ -69,15 +69,19 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             for(auto& node : root.get()->children) {
                 // temporary array to keep track of global variables owned by the global variable space
                 MutexPtrVec ownedLocksTmp;
+                auto memTableTmp = make_shared<SymbolTable>();
 
                 try {
-                    eval(node, nullptr, ownedLocksTmp, memTable);
+                    eval(node, nullptr, ownedLocksTmp, memTableTmp);
                 } catch(ScribbleErr &e) {
                     if(e.line == 0 && e.col == 0)
                         throwScribbleError(node, e.msg, e.type);
                     else
                         throw e;
                 }
+
+                for(auto &i : memTableTmp->values)
+                    GlobalMemory.push_back(i);
 
                 // clear locks on owned global variables
                 clearLocks(ownedLocksTmp);
@@ -303,10 +307,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 tmp.mu = val.mu == nullptr ? nullptr : make_shared<mutex>();
                 tmp.value = arr ? val.value : duplicateValue(val.type, val.value);
 
-                if(returnContext == nullptr)
-                    GlobalMemory.push_back({ident, tmp}); // we're in a global space, add to the global memory vector
-                else
-                    memTable->values.emplace_back(pair<string, AnyValue>{ident, tmp});  // we're in regular space, add to the regular memory vector
+                memTable->values.emplace_back(pair<string, AnyValue>{ident, tmp});  // we're in regular space, add to the regular memory vector
             }
             break;
         }
