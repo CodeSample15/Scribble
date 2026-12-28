@@ -45,9 +45,9 @@ There are countless ways to develop video games and graphical applications. Howe
     - [X] Add rule to interpreter where same name variables in the same scope are not allowed
 - [X] Graphics module
 - [X] Input module
-- [ ] Graphics module improvements
-    - [ ] Collision detection
-    - [ ] Sprites loaded from files
+- [X] Graphics module improvements
+    - [X] Collision detection
+    - [X] Sprites loaded from files
 - [X] Prefabs (aka "classes")
 
 ## Language Grammar
