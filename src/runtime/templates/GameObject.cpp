@@ -139,21 +139,16 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
 
         return AnyValue{{1}, make_shared<bool>(touching), nullptr, EVAL_RES_TYPE::Bool};
     } 
-    // else if(name == "setPointCount") {
-    //     if(args.size() != 1)
-    //         throw ScribbleErr{0, 0, "isTouching expected 1 arg: (iconPath: num)", ERR_TYPE::INVALID_FUN_CALL};
+    else if(name == "removeTexture") {
+        lock_guard<mutex> lk(*fieldMutex);
 
-    //     int numPoints;
-    //     try {
-    //         numPoints = Utils::extractNumValue(args[0], nullptr);
-    //     } catch(ScribbleErr &e) {
-    //         throw ScribbleErr{0,0,"Incorrect vartype passed: "+e.msg,ERR_TYPE::INVALID_FUN_CALL};
-    //     }
+        if(!isShape) {
+            icon = make_shared<sf::RectangleShape>();
+            isShape = true;
+        }
 
-    //     if(!isShape) {
-    //         // icon = 
-    //     }
-    // }
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None}; 
+    }
 
     throw ScribbleErr{0, 0, "Function name not found for Object: '" + name + "'", ERR_TYPE::INVALID_FUN_CALL};
     return AnyValue{};

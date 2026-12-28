@@ -14,12 +14,9 @@ Texture playerTexture = "../examples/loading_images/images/Stick_Figure.png"
         player.setTexture(playerTexture)
     }
 
-    player.draw()
-}
-
-[coroutine]
-func whatever() {
-    while true {
-        player.setTexture(playerTexture)
+    if $BTN_B {
+        player.removeTexture()
     }
+
+    player.draw()
 }
