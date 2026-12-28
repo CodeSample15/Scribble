@@ -8,7 +8,7 @@
 
 using namespace std;
 
-TemplateObjects::FileImport::FileImport(string srcFile, vector<string> &importedFiles) {
+TemplateObjects::FileImport::FileImport(string srcFile, string moduleName, vector<string> &importedFiles) {
     if(find(importedFiles.begin(), importedFiles.end(), srcFile) != importedFiles.end())
         throw ScribbleErr{0,0,"Circular import detected",ERR_TYPE::IMPORT};
 
@@ -43,12 +43,15 @@ TemplateObjects::FileImport::FileImport(string srcFile, vector<string> &imported
         }
     }
 
+    // create a new executor and assign the module name
+    executor = Interpreter::Executor(moduleName);
+
     // execute the file to collect the functions and global variables
     auto memTableTmp = make_shared<Interpreter::SymbolTable>();
     for(auto& node : AST.children) {
         MutexPtrVec ownedLocksTmp;
         try {
-            Interpreter::eval(node, nullptr, ownedLocksTmp, memTableTmp);
+            executor.eval(node, nullptr, ownedLocksTmp, memTableTmp);
         } catch(ScribbleErr &e) {
             if(e.line == 0 && e.col == 0)
                 Utils::throwScribbleError(node, e.msg, e.type);
@@ -58,7 +61,7 @@ TemplateObjects::FileImport::FileImport(string srcFile, vector<string> &imported
     }
     
     for(auto &i : memTableTmp->values)
-        GlobalMemory.push_back(i);
+        executor.GlobalMemory.push_back(i);
 
     
 }

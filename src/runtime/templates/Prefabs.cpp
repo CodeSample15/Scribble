@@ -45,14 +45,14 @@ TemplateObjects::Prefab::Prefab(Prefab* other) {
     functions = other->functions;
 }
 
-AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> args) {
+AnyValue TemplateObjects::Prefab::CallFunction(Executor &e, string name, vector<AnyValue> args) {
     auto funcSearch = functions.find(name);
     if(funcSearch == functions.end()) 
         throw ScribbleErr{0,0, "Function '" + name + "' doesn't exist", ERR_TYPE::INVALID_FUN_CALL};
     auto funPtr = funcSearch->second;
 
     // prep the environment
-    auto params = Utils::getFuncParamsFromNode(funPtr);
+    auto params = Utils::getFuncParamsFromNode(e, funPtr);
     auto funMemTable = Utils::createMemTableFromArgs(nullptr, params, args);
 
     // add the object's own variables to the stack
@@ -65,14 +65,14 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
 
     // execute the function body
     MutexPtrVec ownedLocksTmp;
-    eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+    e.eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
 
     // we need to return the value stored in the return context since the eval statement above runs a body. Bodies don't return anything, but they do set the
     // return context if `return` is called.
     return *funcReturnCtx;
 }
 
-AnyValue TemplateObjects::Prefab::GetValue(string name) {
+AnyValue TemplateObjects::Prefab::GetValue(Executor &, string name) {
     for(auto &[searchName, var] : variables) {
         if(searchName == name)
             return var;
@@ -82,9 +82,9 @@ AnyValue TemplateObjects::Prefab::GetValue(string name) {
     return NOVALUE;
 }
 
-void TemplateObjects::Prefab::registerNewPrefab(string name, SymbolTableValues variables, UserDefinedFuncMap functions) {
+void TemplateObjects::Prefab::registerNewPrefab(Executor &e, string name, SymbolTableValues variables, UserDefinedFuncMap functions) {
     // TODO: this method isn't going to work when we have file imports
-    if(ValidDTypes.find(name)!=ValidDTypes.end())
+    if(e.ValidDTypes.find(name)!=e.ValidDTypes.end())
         throw ScribbleErr{0,0,"Prefab '" + name + "' is already defined",ERR_TYPE::BAD_NAME};
 
     // check to see which variables need locks
@@ -96,5 +96,5 @@ void TemplateObjects::Prefab::registerNewPrefab(string name, SymbolTableValues v
     }
 
     definedPrefabs.insert({name, {variables, functions}});
-    Interpreter::ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});
+    e.ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});
 }

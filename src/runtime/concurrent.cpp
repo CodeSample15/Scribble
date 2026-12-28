@@ -6,7 +6,8 @@
 
 using namespace std;
 
-Concurrent::ThreadManager::ThreadManager() {
+Concurrent::ThreadManager::ThreadManager(Interpreter::Executor* e) {
+    executor = e;
     threadQueue = nullptr;
     managerThreadRunning = false;
 }
@@ -60,12 +61,12 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             // keep track of the function's done flag so we can join the thread when it's done running
             doneFlags.push_back(donePtr);
 
-            threads.push_back(thread([donePtr, root, funcStack, funcName] {
+            threads.push_back(thread([this, donePtr, root, funcStack, funcName] {
                 try {
                     auto returnCtx = make_shared<Interpreter::AnyValue>();
                     returnCtx->type = Interpreter::EVAL_RES_TYPE::EMPTY;
                     MutexPtrVec ownedLocksTmp;
-                    Interpreter::eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
+                    executor->eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
                 } catch(ScribbleErr &e) {
                     if(Interpreter::ThreadStopFlag == nullptr || !*Interpreter::ThreadStopFlag) {
                         logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");

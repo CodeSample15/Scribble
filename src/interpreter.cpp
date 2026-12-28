@@ -14,16 +14,15 @@ using namespace Utils;
 using namespace std;
 
 SymbolTableValues Interpreter::BuiltInVariables;
+PreMadeFunctions Interpreter::BuiltInFunctions;
 
 shared_ptr<atomic<bool>> Interpreter::ThreadStopFlag = nullptr;
 shared_ptr<thread::id> Interpreter::MainThreadID = nullptr;
 
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
 shared_ptr<AST_Node> Interpreter::UpdateFunction = nullptr;
-SymbolTableValues Interpreter::GlobalMemory;
-UserDefinedFuncMap Interpreter::Functions;
-PreMadeFunctions Interpreter::BuiltInFunctions;
-unordered_map<string, EVAL_RES_TYPE> Interpreter::ValidDTypes;
+
+UserDefinedFuncMap Interpreter::GlobalFunctionRegistry;
 
 // functions that have been labeled as coroutines and will start running on their on in a separate thread
 static vector<shared_ptr<AST_Node>> CoroutineFunctions;
@@ -36,10 +35,16 @@ void acquireLock(shared_ptr<mutex> mu, MutexPtrVec &locks);
 void Interpreter::InitRuntime() {
     StartFunction = nullptr;
     UpdateFunction = nullptr;
+    GlobalFunctionRegistry.clear();
 
-    Functions.clear();
-    ValidDTypes.clear();
+    BuiltIn::init(BuiltInVariables, BuiltInFunctions);
+}
 
+// executor class
+
+Executor* Interpreter::Executor::mainModulePtr = nullptr;
+
+Interpreter::Executor::Executor() {
     ValidDTypes = {
         {"num", EVAL_RES_TYPE::Num},
         {"float", EVAL_RES_TYPE::Float},
@@ -49,10 +54,14 @@ void Interpreter::InitRuntime() {
         {"GameObject", EVAL_RES_TYPE::GameObject},
     };
 
-    BuiltIn::init(BuiltInVariables, BuiltInFunctions);
+    modulePrefix = "";
 }
 
-AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
+Interpreter::Executor::Executor(std::string moduleName) : Executor() {
+    modulePrefix += moduleName + ".";
+}
+
+AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     if(ThreadStopFlag != nullptr && *ThreadStopFlag)
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
 
@@ -61,7 +70,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
     switch(root->type) {
         case NODE_TYPE::PROGRAM: {
-            Concurrent::ThreadManager tmanager;
+            Concurrent::ThreadManager tmanager(this);
 
             InitRuntime();
             BuiltIn::assignThreadManager(&tmanager);
@@ -115,7 +124,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 routineReturnCtx->type = EVAL_RES_TYPE::EMPTY;
                 auto routineMemTable = newScopeWithParent(memTable);
 
-                runningCoroutines.push_back(thread([cr, routineName, routineReturnCtx, routineMemTable] {
+                runningCoroutines.push_back(thread([this, cr, routineName, routineReturnCtx, routineMemTable] {
                     // run the body node in the function declaration
                     try {
                         MutexPtrVec ownedLocksTmp;
@@ -200,7 +209,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 }
             }
 
-            TemplateObjects::Prefab::registerNewPrefab(name, variables->values, functions);
+            TemplateObjects::Prefab::registerNewPrefab(*this, name, variables->values, functions);
             break;
         }
 
@@ -212,7 +221,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             bool autoArr = false; // auto arrays are arrays of an undeclared size that are immediately assigned to another array
 
             // get the datatype from the first child
-            EVAL_RES_TYPE dtype = dtypeFromIdent(root->children[0]);
+            EVAL_RES_TYPE dtype = dtypeFromIdent(*this, root->children[0]);
 
             // get the shape of the variable (if it is an array declaration)
             if(root->children[0]->children.size() > 0 && root->children[0]->children[0]->type == NODE_TYPE::ARR_INDEX) {
@@ -439,7 +448,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             // index variable if one is provided
             if(root->children.size() > 1 && root->children[1]->type == NODE_TYPE::ARR_INDEX) {
                 try {
-                    indexVariable(foundValue.get(), root->children[1].get(), ownedLocks, memTable);
+                    indexVariable(*this, foundValue.get(), root->children[1].get(), ownedLocks, memTable);
                 } catch(ScribbleErr &e) {
                     throwScribbleError(root->children[0], e.msg, e.type);
                 }
@@ -486,7 +495,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
                     // First child of a function call is an identifier node with the name of the function
                     try {
-                        tmp = casted->CallFunction(funCall->children[0]->tok->lexeme, args);
+                        tmp = casted->CallFunction(*this, funCall->children[0]->tok->lexeme, args);
                     } catch (ScribbleErr &e) {
                         // throw error with parent if something wrong happened within the function and without parent if something's wrong with the function call itself
                         if(e.type == ERR_TYPE::INVALID_FUN_CALL)
@@ -498,7 +507,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 else if(varRef->children[0]->type == NODE_TYPE::IDENT) {
                     // next item is a variable
                     try {
-                        tmp = casted->GetValue(varRef->children[0]->tok->lexeme);
+                        tmp = casted->GetValue(*this, varRef->children[0]->tok->lexeme);
                     } catch (ScribbleErr &e) {
                         throwScribbleError(varRef->children[0], e.msg, e.type);
                     }
@@ -507,7 +516,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                 // Check for variable index
                 if(varRef->children.size() > 1 && varRef->children[1]->type == NODE_TYPE::ARR_INDEX) {
                     try {
-                        indexVariable(&tmp, root->children[1].get(), ownedLocks, memTable);
+                        indexVariable(*this, &tmp, root->children[1].get(), ownedLocks, memTable);
                     } catch(ScribbleErr &e) {
                         throwScribbleError(root->children[0], e.msg, e.type);
                     }
@@ -655,8 +664,11 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
 
             if(find(modifiers.begin(), modifiers.end(), COROUTINE_MODIFIER) != modifiers.end())
                 CoroutineFunctions.push_back(root);
-            else
+            else {
+                // update both local and global function registry
                 Functions.insert({ident, root});
+                GlobalFunctionRegistry.insert({modulePrefix + ident, root});
+            }
             break;
         }
 
@@ -678,7 +690,7 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             }
 
             // get parameter names and types
-            auto params = getFuncParamsFromNode(funPtr);
+            auto params = getFuncParamsFromNode(*this, funPtr);
 
             // create stack / scope
             auto funMemTable = createMemTableFromArgs(root, params, args);
@@ -706,6 +718,9 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
         case NODE_TYPE::BUILT_IN_FUNCTION_CALL: {
             // get identifier
             string ident = root->children[0]->tok->lexeme;
+
+            if(ident == ASYNC_FUNC_NAME && this != mainModulePtr)
+                throwScribbleError(root, "Async calls from imported module are not allowed!", ERR_TYPE::INVALID_FUN_CALL);
 
             // evaluate args
             vector<AnyValue> args;

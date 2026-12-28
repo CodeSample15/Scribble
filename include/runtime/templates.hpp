@@ -26,8 +26,8 @@ namespace TemplateObjects {
     class VariableWithProperties {
     public:
         virtual ~VariableWithProperties() = 0;
-        virtual Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args) = 0;
-        virtual Interpreter::AnyValue GetValue(std::string name) = 0;
+        virtual Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args) = 0;
+        virtual Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name) = 0;
     };
 
     /* 
@@ -38,8 +38,8 @@ namespace TemplateObjects {
         GameObject();
         GameObject(GameObject* other); // for copies
 
-        Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args);
-        Interpreter::AnyValue GetValue(std::string name);
+        Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args);
+        Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name);
 
         void updateIcon(); // push color + size + location changes from object variables to SFML object
         void setColor(int r, int g, int b, int a=255);
@@ -93,10 +93,10 @@ namespace TemplateObjects {
         Prefab(std::string objName);
         Prefab(Prefab* other);
 
-        Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args);
-        Interpreter::AnyValue GetValue(std::string name);
+        Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args);
+        Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name);
 
-        static void registerNewPrefab(std::string name, SymbolTableValues variables, UserDefinedFuncMap functions);
+        static void registerNewPrefab(Interpreter::Executor &e, std::string name, SymbolTableValues variables, UserDefinedFuncMap functions);
     private:
         static std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> definedPrefabs;
 
@@ -108,15 +108,14 @@ namespace TemplateObjects {
 
     class FileImport : VariableWithProperties {
     public:
-        FileImport(std::string srcFile, std::vector<std::string> &importedFiles);
+        FileImport(std::string srcFile, std::string moduleName, std::vector<std::string> &importedFiles);
 
-        Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args);
-        Interpreter::AnyValue GetValue(std::string name);
+        Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args);
+        Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name);
 
         Prefab* getPrefab(std::string name);
 
     private:
-        SymbolTableValues GlobalMemory;
-        UserDefinedFuncMap Functions;
+        Interpreter::Executor executor;
     };
 }

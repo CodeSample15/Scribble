@@ -52,7 +52,9 @@ int main(int argc, char** argv) {
 
         cout << "Running program" << endl;
         MutexPtrVec ownedLocksTmp;
-        Interpreter::eval(make_shared<AST_Node>(AST), nullptr, ownedLocksTmp);
+        Interpreter::Executor e;
+        Interpreter::Executor::mainModulePtr = &e;
+        e.eval(make_shared<AST_Node>(AST), nullptr, ownedLocksTmp);
     }
     catch (ScribbleErr e) {
         PrintSErrMessage(e, input);
