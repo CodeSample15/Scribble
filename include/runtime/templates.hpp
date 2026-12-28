@@ -105,4 +105,18 @@ namespace TemplateObjects {
         SymbolTableValues variables;
         UserDefinedFuncMap functions;
     };
+
+    class FileImport : VariableWithProperties {
+    public:
+        FileImport(std::string srcFile, std::vector<std::string> &importedFiles);
+
+        Interpreter::AnyValue CallFunction(std::string name, std::vector<Interpreter::AnyValue> args);
+        Interpreter::AnyValue GetValue(std::string name);
+
+        Prefab* getPrefab(std::string name);
+
+    private:
+        SymbolTableValues GlobalMemory;
+        UserDefinedFuncMap Functions;
+    };
 }

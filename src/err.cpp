@@ -65,6 +65,8 @@ string errmsg(ERR_TYPE t) {
             return "Out of bounds";
         case ERR_TYPE::FILE_ERROR:
             return "File error";
+        case ERR_TYPE::IMPORT:
+            return "Import error";
         case ERR_TYPE::ILLEGAL_CALL:
             return "Illegal function call";
         default:

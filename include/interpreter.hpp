@@ -32,6 +32,8 @@ namespace Interpreter {
         Texture,
         GameObject,
         Prefab,
+
+        Imported
     };
 
     struct AnyValue {

@@ -66,10 +66,10 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
             InitRuntime();
             BuiltIn::assignThreadManager(&tmanager);
 
+            auto memTableTmp = make_shared<SymbolTable>();
             for(auto& node : root.get()->children) {
                 // temporary array to keep track of global variables owned by the global variable space
                 MutexPtrVec ownedLocksTmp;
-                auto memTableTmp = make_shared<SymbolTable>();
 
                 try {
                     eval(node, nullptr, ownedLocksTmp, memTableTmp);
@@ -80,12 +80,12 @@ AnyValue Interpreter::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> retur
                         throw e;
                 }
 
-                for(auto &i : memTableTmp->values)
-                    GlobalMemory.push_back(i);
-
                 // clear locks on owned global variables
                 clearLocks(ownedLocksTmp);
             }
+
+            for(auto &i : memTableTmp->values)
+                GlobalMemory.push_back(i);
             
             if(StartFunction==nullptr) throwScribbleError(root, ":START: function", ERR_TYPE::MISSING_REQUIRED);
             if(UpdateFunction==nullptr) throwScribbleError(root, ":UPDATE: function", ERR_TYPE::MISSING_REQUIRED);
