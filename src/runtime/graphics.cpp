@@ -18,6 +18,7 @@ void Graphics::drawObj(TemplateObjects::GameObject* obj) {
     if(windowPtr == nullptr) return;
     if(obj == nullptr || obj->icon == nullptr) return;
     obj->updateIcon();
+    std::lock_guard<std::mutex> lk(*obj->fieldMutex);
     windowPtr->draw(*obj->icon);
 }
 

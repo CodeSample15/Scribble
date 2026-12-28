@@ -30,7 +30,7 @@ TemplateObjects::GameObject::GameObject() : fieldMutex(make_shared<mutex>()) {
 TemplateObjects::GameObject::GameObject(GameObject* other) : GameObject() {
     // copy each value over from the other object
     for(auto &i : variables) {
-        // don't have to lock the current gameobject since it's still being constructed
+        // don't have to lock the current GameObject since it's still being constructed
         lock_guard<mutex> lk(*other->GetValue(i.first).mu);
 
         switch(i.second.type) {
@@ -77,9 +77,9 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
         
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};   
     } 
-    else if(name == "setIcon") {
+    else if(name == "setTexture") {
         if(args.size() != 1) 
-            throw ScribbleErr{0, 0, "setIcon expected 1 arg: (iconPath: string | texture: Texture)", ERR_TYPE::INVALID_FUN_CALL};
+            throw ScribbleErr{0, 0, "setTexture expected 1 arg: (texturePath: string | texture: Texture)", ERR_TYPE::INVALID_FUN_CALL};
         if(Utils::isMatrix(args[0]))
             throw ScribbleErr{0, 0, "Expected singular value, got collection", ERR_TYPE::INVALID_FUN_CALL};
         if(args[0].type != EVAL_RES_TYPE::Texture && args[0].type != EVAL_RES_TYPE::String) 
@@ -94,27 +94,24 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
             if(!loadedTexture.loadFromFile(path))
                 throw ScribbleErr{0, 0, "Unable to load " + path, ERR_TYPE::INVALID_FUN_CALL};
         } else {
-            loadedTexture.swap(*(sf::Texture*)args[0].value.get());
+            sf::Texture copy(*(sf::Texture*)args[0].value.get());
+            loadedTexture.swap(copy);
         }
 
         // update the sprite to use the new loaded texture
         if(isShape)
             icon = make_shared<sf::Sprite>(loadedTexture);
 
-        // change sprite size to texture pixel size
-        setVarLocked<SCRIBBLE_FLOAT_REP>(WIDTH_VAR_INDEX, loadedTexture.getSize().x);
-        setVarLocked<SCRIBBLE_FLOAT_REP>(HEIGHT_VAR_INDEX, loadedTexture.getSize().y);
-
         isShape = false; // we're a sprite now, not a shape
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
     } 
     else if(name == "isTouching") {
         if(args.size() != 1)
-            throw ScribbleErr{0, 0, "isTouching expected 1 arg: (iconPath: GameObject)", ERR_TYPE::INVALID_FUN_CALL};
+            throw ScribbleErr{0, 0, "isTouching expected 1 arg: (other: GameObject)", ERR_TYPE::INVALID_FUN_CALL};
         if(Utils::isMatrix(args[0]))
             throw ScribbleErr{0, 0, "Expected singular value, got collection", ERR_TYPE::INVALID_FUN_CALL};
         if(args[0].type != EVAL_RES_TYPE::GameObject)
-            throw ScribbleErr{0, 0, "Expected GameObject arg", ERR_TYPE::INVALID_FUN_CALL};
+            throw ScribbleErr{0, 0, "Expected GameObject", ERR_TYPE::INVALID_FUN_CALL};
 
         GameObject* other = (GameObject*)args[0].value.get();
 
@@ -142,21 +139,16 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
 
         return AnyValue{{1}, make_shared<bool>(touching), nullptr, EVAL_RES_TYPE::Bool};
     } 
-    // else if(name == "setPointCount") {
-    //     if(args.size() != 1)
-    //         throw ScribbleErr{0, 0, "isTouching expected 1 arg: (iconPath: num)", ERR_TYPE::INVALID_FUN_CALL};
+    else if(name == "removeTexture") {
+        lock_guard<mutex> lk(*fieldMutex);
 
-    //     int numPoints;
-    //     try {
-    //         numPoints = Utils::extractNumValue(args[0], nullptr);
-    //     } catch(ScribbleErr &e) {
-    //         throw ScribbleErr{0,0,"Incorrect vartype passed: "+e.msg,ERR_TYPE::INVALID_FUN_CALL};
-    //     }
+        if(!isShape) {
+            icon = make_shared<sf::RectangleShape>();
+            isShape = true;
+        }
 
-    //     if(!isShape) {
-    //         // icon = 
-    //     }
-    // }
+        return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None}; 
+    }
 
     throw ScribbleErr{0, 0, "Function name not found for Object: '" + name + "'", ERR_TYPE::INVALID_FUN_CALL};
     return AnyValue{};

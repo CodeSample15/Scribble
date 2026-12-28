@@ -45,6 +45,7 @@ namespace TemplateObjects {
         void setColor(int r, int g, int b, int a=255);
 
         std::shared_ptr<sf::Drawable> icon;
+        std::shared_ptr<std::mutex> fieldMutex; // used to lock all object fields
     private:
         template<typename T>
         size_t newVariable(std::string name, Interpreter::EVAL_RES_TYPE type, T value) {
@@ -78,7 +79,6 @@ namespace TemplateObjects {
 
         SymbolTableValues variables;
 
-        std::shared_ptr<std::mutex> fieldMutex; // used to lock all object fields
         bool isShape; // whether this is an image or a shape (determines how icon should be casted when editing the icon's properties)
         sf::Texture loadedTexture;
 

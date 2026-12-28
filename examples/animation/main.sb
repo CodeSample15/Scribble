@@ -1,0 +1,34 @@
+Texture[6] frames
+GameObject player
+
+:START: {
+    repeat 6 # i {
+        frames[i] = "images/tile00" + i + ".png"
+    }
+
+    player.width = 500
+    player.height = 500
+}
+
+:UPDATE: {
+    if $BTN_ESC {
+        return
+    }
+
+    player.draw()
+}
+
+[coroutine]
+func animation() {
+    num index
+    while true {
+        player.setTexture(frames[index])
+
+        index += 1
+        if index >= 6 {
+            index = 0
+        }
+
+        :wait(0.1)
+    }
+}

@@ -1,14 +1,21 @@
 GameObject player
-Texture playerTexture
+Texture playerTexture = "../examples/loading_images/images/Stick_Figure.png"
 
 :START: {
-    playerTexture = "../examples/loading_images/images/Stick_Figure.png"
-    player.setIcon(playerTexture);
+    
 }
 
 :UPDATE: {
     if $BTN_ESC {
         return
+    }
+
+    if $BTN_A {
+        player.setTexture(playerTexture)
+    }
+
+    if $BTN_B {
+        player.removeTexture()
     }
 
     player.draw()

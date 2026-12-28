@@ -466,3 +466,16 @@ func test_objects() {
 
     return 0
 }
+
+func test_textures() {
+    Texture test1
+    Texture test2 = "../../examples/loading_images/images/Stick_Figure.png"
+    test1 = test2
+    test1 = "../../examples/loading_images/images/Stick_Figure.png"
+
+    GameObject player
+    player.setTexture(test1)
+    player.setTexture(test2)
+
+    return 0
+}
