@@ -56,6 +56,8 @@ namespace Interpreter {
 
     extern std::shared_ptr<AST_Node> StartFunction;
     extern std::shared_ptr<AST_Node> UpdateFunction;
+
+    
     extern SymbolTableValues GlobalMemory;
     extern UserDefinedFuncMap Functions;
     extern PreMadeFunctions BuiltInFunctions;
