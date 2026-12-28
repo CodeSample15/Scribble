@@ -57,8 +57,8 @@ program = {import_statement} , {core_function | function_def | variable_def | pr
 import_statement    = 'use' , chained_identifier , 'as' , chained_identifier
 
 core_function       = start_func | update_func
-start_func          = ':START:{' , body , '}'
-update_func         = ':UPDATE:{' , body , '}'
+start_func          = ':START:', '{' , body , '}'
+update_func         = ':UPDATE:', '{' , body , '}'
 
 
 # Function declarations:
