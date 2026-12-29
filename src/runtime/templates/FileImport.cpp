@@ -8,14 +8,14 @@
 
 using namespace std;
 
-TemplateObjects::FileImport::FileImport(string srcFile, string moduleName, vector<string> &importedFiles) {
-    if(find(importedFiles.begin(), importedFiles.end(), srcFile) != importedFiles.end())
+TemplateObjects::FileImport::FileImport(Interpreter::Executor* parentModule, string srcFilePath, string moduleName, vector<string> &importedFiles) {
+    if(find(importedFiles.begin(), importedFiles.end(), srcFilePath) != importedFiles.end())
         throw ScribbleErr{0,0,"Circular import detected",ERR_TYPE::IMPORT};
 
     ifstream f;
-    f.open(srcFile);
+    f.open(srcFilePath);
     if(!f.is_open()) 
-        throw ScribbleErr {0, 0, "Unable to open file" + srcFile, ERR_TYPE::FILE_ERROR};
+        throw ScribbleErr {0, 0, "Unable to open file" + srcFilePath, ERR_TYPE::FILE_ERROR};
 
     //read from source file
     string tmp = "", src = "";
@@ -60,8 +60,9 @@ TemplateObjects::FileImport::FileImport(string srcFile, string moduleName, vecto
         }
     }
     
-    for(auto &i : memTableTmp->values)
+    // move variables from temp symbol table to module global memory
+    for(auto &i : memTableTmp->values) {
         executor.GlobalMemory.push_back(i);
+    }
 
-    
 }

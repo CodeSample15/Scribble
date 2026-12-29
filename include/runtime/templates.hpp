@@ -108,12 +108,10 @@ namespace TemplateObjects {
 
     class FileImport : VariableWithProperties {
     public:
-        FileImport(std::string srcFile, std::string moduleName, std::vector<std::string> &importedFiles);
+        FileImport(Interpreter::Executor* parentModule, std::string srcFilePath, std::string moduleName, std::vector<std::string> &importedFiles);
 
         Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args);
         Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name);
-
-        Prefab* getPrefab(std::string name);
 
     private:
         Interpreter::Executor executor;

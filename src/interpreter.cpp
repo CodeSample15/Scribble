@@ -22,8 +22,6 @@ shared_ptr<thread::id> Interpreter::MainThreadID = nullptr;
 shared_ptr<AST_Node> Interpreter::StartFunction = nullptr;
 shared_ptr<AST_Node> Interpreter::UpdateFunction = nullptr;
 
-UserDefinedFuncMap Interpreter::GlobalFunctionRegistry;
-
 // functions that have been labeled as coroutines and will start running on their on in a separate thread
 static vector<shared_ptr<AST_Node>> CoroutineFunctions;
 
@@ -35,7 +33,6 @@ void acquireLock(shared_ptr<mutex> mu, MutexPtrVec &locks);
 void Interpreter::InitRuntime() {
     StartFunction = nullptr;
     UpdateFunction = nullptr;
-    GlobalFunctionRegistry.clear();
 
     BuiltIn::init(BuiltInVariables, BuiltInFunctions);
 }
@@ -177,9 +174,29 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
             break;
         }
 
-        case NODE_TYPE::IMPORT_STATEMENT:
-            // TODO
+        case NODE_TYPE::IMPORT_STATEMENT: {
+            string filePath = ".";
+            auto pathNode = root->children[0];
+            auto nameNode = root->children[1];
+
+            for(auto &n : pathNode->children) {
+                // n is a variable reference, get the first child and it should be an identifier
+                if(n->children[0]->type != NODE_TYPE::IDENT)
+                    throwScribbleError(n, "Invalid import statement", ERR_TYPE::IMPORT);
+
+                filePath += "/" + n->children[0]->tok->lexeme;
+            }
+
+            // add the default file extension for scribble
+            filePath += ".sb";
+
+            // extract the module name
+            string moduleName = nameNode->tok->lexeme;
+
+            // make new imported file variable
+            // auto importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName);
             break;
+        }
 
         case NODE_TYPE::PREFAB_DEF: {
             string name = root->children[0]->tok->lexeme;
@@ -529,11 +546,13 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
         }
 
         case NODE_TYPE::START_FUNC:
-            StartFunction = root;
+            if(mainModulePtr == this)
+                StartFunction = root;
             break;
 
         case NODE_TYPE::UPDATE_FUNC:
-            UpdateFunction = root;
+            if(mainModulePtr == this)
+                UpdateFunction = root;
             break;
 
         case NODE_TYPE::BODY:
@@ -664,11 +683,8 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
 
             if(find(modifiers.begin(), modifiers.end(), COROUTINE_MODIFIER) != modifiers.end())
                 CoroutineFunctions.push_back(root);
-            else {
-                // update both local and global function registry
+            else
                 Functions.insert({ident, root});
-                GlobalFunctionRegistry.insert({modulePrefix + ident, root});
-            }
             break;
         }
 

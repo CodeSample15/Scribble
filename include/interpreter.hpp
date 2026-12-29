@@ -58,8 +58,6 @@ namespace Interpreter {
     extern std::shared_ptr<AST_Node> StartFunction;
     extern std::shared_ptr<AST_Node> UpdateFunction;
 
-    extern UserDefinedFuncMap GlobalFunctionRegistry;
-
     void InitRuntime();
 
     class Executor {

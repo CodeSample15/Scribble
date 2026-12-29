@@ -206,7 +206,7 @@ AnyValue BI_fun_wait(vector<AnyValue> args) {
 
 // IMPORTANT: This built in function can only be called from the main module. The Interpreter should handle detecting this
 AnyValue BI_fun_async(vector<AnyValue> args) {
-    if(Interpreter::Executor::mainModulePtr == nullptr)
+    if(Executor::mainModulePtr == nullptr)
         throw ScribbleErr{0,0, "Unable to run async function! No main module declared", ERR_TYPE::INVALID_FUN_CALL};
     if(args.size()<1)
         throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected at least 1", ERR_TYPE::INVALID_FUN_CALL};
@@ -217,8 +217,8 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
     string funcName = *(string*)args[0].value.get();
 
     // search for the function in the current execution environment
-    auto funcRoot = GlobalFunctionRegistry.find(funcName);
-    if(funcRoot == GlobalFunctionRegistry.end())
+    auto funcRoot = Executor::mainModulePtr->Functions.find(funcName);
+    if(funcRoot == Executor::mainModulePtr->Functions.end())
         throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
 
     auto funcArgs = vector<AnyValue>(args.begin()+1, args.end());

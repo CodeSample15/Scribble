@@ -54,7 +54,7 @@ There are countless ways to develop video games and graphical applications. Howe
 ```EBNF
 program = {import_statement} , {core_function | function_def | variable_def | prefab_def}
 
-import_statement    = 'use' , chained_identifier , 'as' , chained_identifier
+import_statement    = 'use' , chained_identifier , 'as' , identifier
 
 core_function       = start_func | update_func
 start_func          = ':START:{' , body , '}'

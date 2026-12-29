@@ -1,22 +1,9 @@
-GameObject player
-Texture playerTexture = "../examples/loading_images/images/Stick_Figure.png"
+use examples.importing_modules.imported as mod
 
 :START: {
     
 }
 
 :UPDATE: {
-    if $BTN_ESC {
-        return
-    }
-
-    if $BTN_A {
-        player.setTexture(playerTexture)
-    }
-
-    if $BTN_B {
-        player.removeTexture()
-    }
-
-    player.draw()
+    return
 }
