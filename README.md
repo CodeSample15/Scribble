@@ -45,9 +45,9 @@ There are countless ways to develop video games and graphical applications. Howe
     - [X] Add rule to interpreter where same name variables in the same scope are not allowed
 - [X] Graphics module
 - [X] Input module
-- [ ] Graphics module improvements
-    - [ ] Collision detection
-    - [ ] Sprites loaded from files
+- [X] Graphics module improvements
+    - [X] Collision detection
+    - [X] Sprites loaded from files
 - [X] Prefabs (aka "classes")
 
 ## Language Grammar
@@ -57,8 +57,8 @@ program = {import_statement} , {core_function | function_def | variable_def | pr
 import_statement    = 'use' , chained_identifier , 'as' , identifier
 
 core_function       = start_func | update_func
-start_func          = ':START:{' , body , '}'
-update_func         = ':UPDATE:{' , body , '}'
+start_func          = ':START:', '{' , body , '}'
+update_func         = ':UPDATE:', '{' , body , '}'
 
 
 # Function declarations:

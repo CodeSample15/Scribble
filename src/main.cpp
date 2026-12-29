@@ -2,6 +2,7 @@
 #include <fstream>
 #include <string>
 
+#include "main.hpp"
 #include "lex.hpp"
 #include "parse.hpp"
 #include "interpreter.hpp"
@@ -15,6 +16,7 @@ bool parse_args(int argc, char** argv, string &res);
 int main(int argc, char** argv) {
     string input = "";
     if(!parse_args(argc, argv, input)) {
+        cout << "Scribble v" << SCRIBBLE_VERSION << endl;
         cout << "Error reading file" << endl;
         return 0;
     }
