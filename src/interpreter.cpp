@@ -81,7 +81,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
                     eval(node, nullptr, ownedLocksTmp, memTableTmp);
                 } catch(ScribbleErr &e) {
                     if(e.line == 0 && e.col == 0)
-                        throwScribbleError(node, e.msg, e.type);
+                        throwScribbleError(node, e.msg, e.type, e.parent);
                     else
                         throw e;
                 }
@@ -193,8 +193,26 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
             // extract the module name
             string moduleName = nameNode->tok->lexeme;
 
+            // check to see if this is a duplicate name
+            for(auto &var : memTable->values) {
+                if(var.first == moduleName)
+                    throwScribbleError(root->children[1], "Module name already exists in current scope: '" + moduleName + "'", ERR_TYPE::BAD_NAME);
+            }
+
             // make new imported file variable
-            // auto importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName);
+            vector<string> importedFilesList; // used for circular import detection
+            shared_ptr<TemplateObjects::FileImport> importedModule;
+            try {
+                importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName, importedFilesList);
+
+                // if the import succeeded, add the module to the memory table
+                memTable->values.push_back({
+                    moduleName,
+                    AnyValue{{1}, importedModule, nullptr, EVAL_RES_TYPE::Imported}
+                });
+            } catch (ScribbleErr &e) {
+                throwScribbleError(root, "Error when importing file", ERR_TYPE::IMPORT, make_shared<ScribbleErr>(e));
+            }
             break;
         }
 

@@ -7,15 +7,17 @@
 #include "err.hpp"
 
 using namespace std;
+using namespace Interpreter;
 
-TemplateObjects::FileImport::FileImport(Interpreter::Executor* parentModule, string srcFilePath, string moduleName, vector<string> &importedFiles) {
+TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePath, string moduleName, vector<string> &importedFiles) {
     if(find(importedFiles.begin(), importedFiles.end(), srcFilePath) != importedFiles.end())
         throw ScribbleErr{0,0,"Circular import detected",ERR_TYPE::IMPORT};
+    importedFiles.push_back(srcFilePath);
 
     ifstream f;
     f.open(srcFilePath);
     if(!f.is_open()) 
-        throw ScribbleErr {0, 0, "Unable to open file" + srcFilePath, ERR_TYPE::FILE_ERROR};
+        throw ScribbleErr {0, 0, "Unable to open file: " + srcFilePath, ERR_TYPE::FILE_ERROR};
 
     //read from source file
     string tmp = "", src = "";
@@ -65,4 +67,12 @@ TemplateObjects::FileImport::FileImport(Interpreter::Executor* parentModule, str
         executor.GlobalMemory.push_back(i);
     }
 
+}
+
+AnyValue TemplateObjects::FileImport::CallFunction(Executor &e, std::string name, std::vector<AnyValue> args) {
+    return AnyValue{};
+}
+
+AnyValue TemplateObjects::FileImport::GetValue(Executor &e, std::string name) {
+    return AnyValue{};
 }
