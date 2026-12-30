@@ -2,6 +2,7 @@
 
 #include "runtime/templates.hpp"
 #include "utils/helpers.hpp"
+#include "main.hpp"
 #include "lex.hpp"
 #include "parse.hpp"
 #include "err.hpp"
@@ -66,13 +67,36 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
     for(auto &i : memTableTmp->values) {
         executor.GlobalMemory.push_back(i);
     }
-
 }
 
 AnyValue TemplateObjects::FileImport::CallFunction(Executor &e, std::string name, std::vector<AnyValue> args) {
-    return AnyValue{};
+    auto funcSearch = executor.Functions.find(name);
+    if(funcSearch == executor.Functions.end()) 
+        throw ScribbleErr{0,0, "Function '" + name + "' doesn't exist", ERR_TYPE::INVALID_FUN_CALL};
+    auto funPtr = funcSearch->second;
+
+    // prep the environment
+    auto params = Utils::getFuncParamsFromNode(e, funPtr);
+    auto funMemTable = Utils::createMemTableFromArgs(nullptr, params, args);
+
+    // create the function return context
+    auto funcReturnCtx = make_shared<AnyValue>();
+    funcReturnCtx->type = EVAL_RES_TYPE::EMPTY;
+
+    // execute the function body
+    MutexPtrVec ownedLocksTmp;
+    executor.eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+
+    // we need to return the value stored in the return context since the eval statement above runs a body. Bodies don't return anything, but they do set the
+    // return context if `return` is called.
+    return *funcReturnCtx;
 }
 
-AnyValue TemplateObjects::FileImport::GetValue(Executor &e, std::string name) {
+AnyValue TemplateObjects::FileImport::GetValue(Executor&, std::string name) {
+    for(auto &[searchName, val]: executor.GlobalMemory) {
+        if(searchName == name) return val;
+    }
+
+    throw ScribbleErr{0, 0, "Module does not contain variable '" + name + "'", ERR_TYPE::INVALID_SYMBOL};
     return AnyValue{};
 }

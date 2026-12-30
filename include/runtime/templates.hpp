@@ -5,6 +5,7 @@
 #include <SFML/Graphics.hpp>
 
 #include "interpreter.hpp"
+#include "main.hpp"
 
 #define OBJECT_DEFAULT_WIDTH 50
 #define OBJECT_DEFAULT_HEIGHT 50

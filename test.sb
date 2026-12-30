@@ -1,7 +1,10 @@
 use examples.importing_modules.imported as mod
 
 :START: {
-    
+    :print(""+mod.x)
+    mod.x += 5
+    :print(""+mod.x)
+    mod.sayHi()
 }
 
 :UPDATE: {

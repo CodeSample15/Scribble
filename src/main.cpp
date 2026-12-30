@@ -1,5 +1,6 @@
 #include <iostream>
 #include <fstream>
+#include <filesystem>
 #include <string>
 
 #include "main.hpp"
@@ -74,6 +75,10 @@ bool parse_args(int argc, char** argv, string &res) {
     ifstream f;
     f.open(argv[1]);
     if(!f.is_open()) return false;
+
+    // assign the base path to the global context
+    filesystem::path p{argv[1]};
+    filesystem::current_path(p.remove_filename());
 
     string tmp = "";
     while(getline(f, tmp)) {
