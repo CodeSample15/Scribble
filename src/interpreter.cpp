@@ -1,6 +1,7 @@
 #include <cmath>
 #include <algorithm>
 #include <thread>
+#include <filesystem>
 
 #include "interpreter.hpp"
 #include "runtime/built_in.hpp"
@@ -51,6 +52,7 @@ Interpreter::Executor::Executor() {
         {"GameObject", EVAL_RES_TYPE::GameObject},
     };
 
+    moduleSrcPath = "";
     modulePrefix = "";
 }
 
@@ -175,6 +177,12 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
         }
 
         case NODE_TYPE::IMPORT_STATEMENT: {
+            string oldPath = filesystem::current_path().string();
+            ContextManager m([oldPath]{ filesystem::current_path(oldPath); });
+
+            // set the working directory to where this current source file is so that each file can import from it's own 
+            filesystem::current_path(filesystem::path{moduleSrcPath}.remove_filename());
+
             string filePath = ".";
             auto pathNode = root->children[0];
             auto nameNode = root->children[1];
@@ -201,6 +209,8 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
 
             // make new imported file variable
             vector<string> importedFilesList; // used for circular import detection
+            importedFilesList.push_back(moduleSrcPath);
+
             shared_ptr<TemplateObjects::FileImport> importedModule;
             try {
                 importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName, importedFilesList);

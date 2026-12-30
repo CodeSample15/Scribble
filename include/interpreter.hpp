@@ -69,6 +69,8 @@ namespace Interpreter {
         UserDefinedFuncMap Functions;
         std::unordered_map<std::string, EVAL_RES_TYPE> ValidDTypes;
 
+        std::string moduleSrcPath;
+
         static Executor* mainModulePtr;
 
         /*
