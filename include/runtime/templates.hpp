@@ -5,7 +5,6 @@
 #include <SFML/Graphics.hpp>
 
 #include "interpreter.hpp"
-#include "main.hpp"
 
 #define OBJECT_DEFAULT_WIDTH 50
 #define OBJECT_DEFAULT_HEIGHT 50
@@ -114,6 +113,7 @@ namespace TemplateObjects {
         Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args);
         Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name);
 
+    private:
         Interpreter::Executor executor;
     };
 }

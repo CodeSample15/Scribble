@@ -63,7 +63,6 @@ namespace Interpreter {
     class Executor {
     public:
         Executor();
-        Executor(std::string moduleName);
 
         SymbolTableValues GlobalMemory;
         UserDefinedFuncMap Functions;
@@ -93,7 +92,5 @@ namespace Interpreter {
 
         */
         AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, std::shared_ptr<SymbolTable> memTable=nullptr);
-    private:
-        std::string modulePrefix;
     };
 }

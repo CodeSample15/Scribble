@@ -2,7 +2,6 @@
 
 #include "runtime/templates.hpp"
 #include "utils/helpers.hpp"
-#include "main.hpp"
 #include "lex.hpp"
 #include "parse.hpp"
 #include "err.hpp"
@@ -50,7 +49,7 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
     filesystem::current_path(filesystem::path{srcFilePath}.remove_filename());
 
     // create a new executor and assign the module name
-    executor = Interpreter::Executor(moduleName);
+    executor = Interpreter::Executor();
     executor.moduleSrcPath = (filesystem::current_path() / filesystem::path{srcFilePath}.filename()).string();
 
     // execute the file to collect the functions and global variables

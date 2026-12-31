@@ -1,0 +1,9 @@
+use imported as mod
+
+:START: {
+    //:print(""+mod.x)
+}
+
+:UPDATE: {
+    return
+}

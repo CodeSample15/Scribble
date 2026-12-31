@@ -53,11 +53,6 @@ Interpreter::Executor::Executor() {
     };
 
     moduleSrcPath = filesystem::current_path().string();
-    modulePrefix = "";
-}
-
-Interpreter::Executor::Executor(std::string moduleName) : Executor() {
-    modulePrefix += moduleName + ".";
 }
 
 AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
@@ -184,12 +179,17 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
             auto pathNode = root->children[0];
             auto nameNode = root->children[1];
 
-            for(auto &n : pathNode->children) {
-                // n is a variable reference, get the first child and it should be an identifier
-                if(n->children[0]->type != NODE_TYPE::IDENT)
-                    throwScribbleError(n, "Invalid import statement", ERR_TYPE::IMPORT);
+            if(pathNode->type == NODE_TYPE::CHAIN) {
+                for(auto &n : pathNode->children) {
+                    // n is a variable reference, get the first child and it should be an identifier
+                    if(n->children[0]->type != NODE_TYPE::IDENT)
+                        throwScribbleError(n, "Invalid import statement", ERR_TYPE::IMPORT);
 
-                filePath += "/" + n->children[0]->tok->lexeme;
+                    filePath += "/" + n->children[0]->tok->lexeme;
+                }
+            } else {
+                // pathNode should be just a variable reference here, which doesn't have multiple children
+                filePath += "/" + pathNode->children[0]->tok->lexeme;
             }
 
             // add the default file extension for scribble
@@ -211,7 +211,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
             shared_ptr<TemplateObjects::FileImport> importedModule;
             try {
                 importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName, importedFilesList);
-                
+
                 // if the import succeeded, add the module to the memory table
                 memTable->values.push_back({
                     moduleName,
