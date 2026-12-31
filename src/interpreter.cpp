@@ -53,6 +53,7 @@ Interpreter::Executor::Executor() {
     };
 
     moduleSrcPath = filesystem::current_path().string();
+    moduleSrcCode = nullptr;
 }
 
 AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {

@@ -69,6 +69,7 @@ namespace Interpreter {
         std::unordered_map<std::string, EVAL_RES_TYPE> ValidDTypes;
 
         std::string moduleSrcPath;
+        std::shared_ptr<std::string> moduleSrcCode; // used for printing error messages
 
         static Executor* mainModulePtr;
 

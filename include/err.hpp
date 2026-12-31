@@ -46,6 +46,7 @@ struct ScribbleErr {
     ERR_TYPE type;
 
     std::shared_ptr<ScribbleErr> parent=nullptr;
+    std::shared_ptr<std::string> src=nullptr;
 };
 
 void PrintSErrMessage(ScribbleErr err, std::string &source);

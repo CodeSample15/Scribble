@@ -51,19 +51,24 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
     // create a new executor and assign the module name
     executor = Interpreter::Executor();
     executor.moduleSrcPath = (filesystem::current_path() / filesystem::path{srcFilePath}.filename()).string();
+    executor.moduleSrcCode = make_shared<string>(src);
 
     // execute the file to collect the functions and global variables
     auto memTableTmp = make_shared<Interpreter::SymbolTable>();
-    for(auto& node : AST.children) {
-        MutexPtrVec ownedLocksTmp;
-        try {
-            executor.eval(node, nullptr, ownedLocksTmp, memTableTmp);
-        } catch(ScribbleErr &e) {
-            if(e.line == 0 && e.col == 0)
-                Utils::throwScribbleError(node, e.msg, e.type);
-            else
-                throw e;
+    try { // this outer try is to catch any internal error when loading and append the executor source code to it
+        for(auto& node : AST.children) {
+            MutexPtrVec ownedLocksTmp;
+            try {
+                executor.eval(node, nullptr, ownedLocksTmp, memTableTmp);
+            } catch(ScribbleErr &e) {
+                if(e.line == 0 && e.col == 0)
+                    Utils::throwScribbleError(node, e.msg, e.type);
+                else
+                    throw e;
+            }
         }
+    } catch (ScribbleErr &e) {
+        throw ScribbleErr{e.line, e.col, e.msg, e.type, e.parent, executor.moduleSrcCode};
     }
     
     // move variables from temp symbol table to module global memory
@@ -88,7 +93,11 @@ AnyValue TemplateObjects::FileImport::CallFunction(Executor &e, std::string name
 
     // execute the function body
     MutexPtrVec ownedLocksTmp;
-    executor.eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+    try {
+        executor.eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+    } catch (ScribbleErr &e) {
+        throw ScribbleErr{e.line, e.col, e.msg, e.type, e.parent, executor.moduleSrcCode};
+    }
 
     // we need to return the value stored in the return context since the eval statement above runs a body. Bodies don't return anything, but they do set the
     // return context if `return` is called.

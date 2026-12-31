@@ -57,9 +57,10 @@ int main(int argc, char** argv) {
         MutexPtrVec ownedLocksTmp;
         Interpreter::Executor e;
         Interpreter::Executor::mainModulePtr = &e;
+
         e.eval(make_shared<AST_Node>(AST), nullptr, ownedLocksTmp);
     }
-    catch (ScribbleErr e) {
+    catch (ScribbleErr &e) {
         PrintSErrMessage(e, input);
         for(auto &err : nibbler.getErrs()) {
             PrintSErrMessage(err, input);

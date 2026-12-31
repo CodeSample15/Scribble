@@ -1,4 +1,5 @@
-use mafin as mod
+use main as mod
+
 num x=5
 
 func sayHi() {
