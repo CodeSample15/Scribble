@@ -206,7 +206,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
             }
 
             // make new imported file variable
-            vector<string> importedFilesList; // used for circular import detection
+            vector<string> importedFilesList = parentImports; // used for circular import detection
             importedFilesList.push_back(moduleSrcPath);
 
             shared_ptr<TemplateObjects::FileImport> importedModule;

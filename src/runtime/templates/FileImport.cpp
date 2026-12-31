@@ -10,10 +10,6 @@ using namespace std;
 using namespace Interpreter;
 
 TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePath, string moduleName, vector<string> &importedFiles) {
-    if(find(importedFiles.begin(), importedFiles.end(), srcFilePath) != importedFiles.end())
-        throw ScribbleErr{0,0,"Circular import detected",ERR_TYPE::IMPORT};
-    importedFiles.push_back(srcFilePath);
-
     ifstream f;
     f.open(srcFilePath);
     if(!f.is_open()) 
@@ -53,6 +49,12 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
     executor.moduleSrcPath = (filesystem::current_path() / filesystem::path{srcFilePath}.filename()).string();
     executor.moduleSrcCode = make_shared<string>(src);
 
+    // check to see if this is a circular import
+    if(find(importedFiles.begin(), importedFiles.end(), executor.moduleSrcPath) != importedFiles.end())
+        throw ScribbleErr{0,0,"Circular import detected",ERR_TYPE::IMPORT};
+    importedFiles.push_back(executor.moduleSrcPath);
+    executor.parentImports = importedFiles;
+    
     // execute the file to collect the functions and global variables
     auto memTableTmp = make_shared<Interpreter::SymbolTable>();
     try { // this outer try is to catch any internal error when loading and append the executor source code to it
@@ -62,7 +64,7 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
                 executor.eval(node, nullptr, ownedLocksTmp, memTableTmp);
             } catch(ScribbleErr &e) {
                 if(e.line == 0 && e.col == 0)
-                    Utils::throwScribbleError(node, e.msg, e.type);
+                    Utils::throwScribbleError(node, e.msg, e.type, e.parent);
                 else
                     throw e;
             }

@@ -70,6 +70,7 @@ namespace Interpreter {
 
         std::string moduleSrcPath;
         std::shared_ptr<std::string> moduleSrcCode; // used for printing error messages
+        std::vector<std::string> parentImports; // used to track circular imports 
 
         static Executor* mainModulePtr;
 
