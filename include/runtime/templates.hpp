@@ -114,7 +114,6 @@ namespace TemplateObjects {
         Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args);
         Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name);
 
-    private:
         Interpreter::Executor executor;
     };
 }

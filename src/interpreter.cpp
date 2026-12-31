@@ -52,7 +52,7 @@ Interpreter::Executor::Executor() {
         {"GameObject", EVAL_RES_TYPE::GameObject},
     };
 
-    moduleSrcPath = "";
+    moduleSrcPath = filesystem::current_path().string();
     modulePrefix = "";
 }
 
@@ -178,10 +178,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
 
         case NODE_TYPE::IMPORT_STATEMENT: {
             string oldPath = filesystem::current_path().string();
-            ContextManager m([oldPath]{ filesystem::current_path(oldPath); });
-
-            // set the working directory to where this current source file is so that each file can import from it's own 
-            filesystem::current_path(filesystem::path{moduleSrcPath}.remove_filename());
+            ContextManager ([oldPath]{ filesystem::current_path(oldPath); }); // used to restore the old working directory after this file import completes
 
             string filePath = ".";
             auto pathNode = root->children[0];
@@ -214,7 +211,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
             shared_ptr<TemplateObjects::FileImport> importedModule;
             try {
                 importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName, importedFilesList);
-
+                
                 // if the import succeeded, add the module to the memory table
                 memTable->values.push_back({
                     moduleName,

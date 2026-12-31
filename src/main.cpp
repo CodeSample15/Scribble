@@ -57,7 +57,6 @@ int main(int argc, char** argv) {
         MutexPtrVec ownedLocksTmp;
         Interpreter::Executor e;
         Interpreter::Executor::mainModulePtr = &e;
-        e.moduleSrcPath = argv[1];
         e.eval(make_shared<AST_Node>(AST), nullptr, ownedLocksTmp);
     }
     catch (ScribbleErr e) {

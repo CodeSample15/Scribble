@@ -18,7 +18,7 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
     ifstream f;
     f.open(srcFilePath);
     if(!f.is_open()) 
-        throw ScribbleErr {0, 0, "Unable to open file: " + srcFilePath, ERR_TYPE::FILE_ERROR};
+        throw ScribbleErr {0, 0, "Cannot find file to import: " + srcFilePath, ERR_TYPE::FILE_ERROR};
 
     //read from source file
     string tmp = "", src = "";
@@ -46,8 +46,12 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
         }
     }
 
+    // set the working directory to where this current source file is so that each file can import from it's own relative path
+    filesystem::current_path(filesystem::path{srcFilePath}.remove_filename());
+
     // create a new executor and assign the module name
     executor = Interpreter::Executor(moduleName);
+    executor.moduleSrcPath = (filesystem::current_path() / filesystem::path{srcFilePath}.filename()).string();
 
     // execute the file to collect the functions and global variables
     auto memTableTmp = make_shared<Interpreter::SymbolTable>();
