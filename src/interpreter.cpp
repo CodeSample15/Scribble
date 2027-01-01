@@ -222,16 +222,17 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
 
             shared_ptr<TemplateObjects::FileImport> importedModule;
             try {
+                // load the module from the source file
                 importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName, importedFilesList);
-                auto val = AnyValue{{1}, importedModule, nullptr, EVAL_RES_TYPE::Imported};
+                auto moduleVal = AnyValue{{1}, importedModule, nullptr, EVAL_RES_TYPE::Imported};
 
                 // add the module value to the FileImport registry so that we don't have to import it again if another file wants to use it
-                TemplateObjects::FileImport::importedModules.insert({fileAbsolutePath, val});
+                TemplateObjects::FileImport::importedModules.insert({fileAbsolutePath, moduleVal});
 
                 // if the import succeeded, add the module to the memory table
                 memTable->values.push_back({
                     moduleName,
-                    val
+                    moduleVal
                 });
             } catch (ScribbleErr &e) {
                 throwScribbleError(root, "Error when importing file", ERR_TYPE::IMPORT, make_shared<ScribbleErr>(e));
