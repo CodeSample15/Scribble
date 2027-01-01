@@ -1,9 +1,8 @@
 use imported as mod
-use useless as u
 
 :START: {
-    //:print(""+mod.x)
-    u.doNothingAndDie()
+    mod_player player
+    player.killPlayer()
 }
 
 :UPDATE: {

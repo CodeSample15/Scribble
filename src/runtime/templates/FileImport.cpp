@@ -79,6 +79,9 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
     for(auto &i : memTableTmp->values) {
         executor.GlobalMemory.push_back(i);
     }
+
+    // everything succeeded, import prefabs
+    parentModule->importPrefabsFrom(&executor, moduleName);
 }
 
 AnyValue TemplateObjects::FileImport::CallFunction(Executor &e, std::string name, std::vector<AnyValue> args) {

@@ -56,6 +56,13 @@ Interpreter::Executor::Executor() {
     moduleSrcCode = nullptr;
 }
 
+void Interpreter::Executor::importPrefabsFrom(Executor* other, std::string modName) {
+    for(auto &pref : other->definedPrefabs) {
+        ValidDTypes.insert({modName + "_" + pref.first, EVAL_RES_TYPE::Prefab});
+        importedPrefabs.insert({modName + "_" + pref.first, pref.second});
+    }
+}
+
 AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     if(ThreadStopFlag != nullptr && *ThreadStopFlag)
         return AnyValue{{}, nullptr, nullptr, EVAL_RES_TYPE::None};
@@ -269,7 +276,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
             }
 
             // check to see if this prefab name already exists
-            if(definedPrefabs.find(name)!=definedPrefabs.end())
+            if(definedPrefabs.find(name)!=definedPrefabs.end() || importedPrefabs.find(name)!=importedPrefabs.end())
                 throwScribbleError(root->children[0], "Prefab '" + name + "' is already defined", ERR_TYPE::BAD_NAME);
 
             // add locks to the variables that require them
@@ -362,8 +369,12 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
                         auto prefabSearch = definedPrefabs.find(dtypeIdent);
 
                         // prefab search should result in the functions and variables needed to create this prefab
-                        if(prefabSearch == definedPrefabs.end())
-                            throwScribbleError(root->children[0], "Prefab does not exist", ERR_TYPE::UNKNOWN_DTYPE);
+                        if(prefabSearch == definedPrefabs.end()) {
+                            // to to see if this prefab was imported
+                            prefabSearch = importedPrefabs.find(dtypeIdent);
+                            if(prefabSearch == importedPrefabs.end())
+                                throwScribbleError(root->children[0], "Prefab does not exist", ERR_TYPE::UNKNOWN_DTYPE);
+                        }
 
                         val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(dtypeIdent, prefabSearch->second), nullptr, dtype};
                     }

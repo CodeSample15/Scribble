@@ -72,9 +72,9 @@ namespace Interpreter {
         std::shared_ptr<std::string> moduleSrcCode; // used for printing error messages
         std::vector<std::string> parentImports; // used to track circular imports 
 
-        std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> definedPrefabs;
-
         static Executor* mainModulePtr;
+
+        void importPrefabsFrom(Executor* other, std::string modName); // retrieves all defined prefabs from the "other" executor, adds a module prefix to their names and adds them to the importedPrefabs map
 
         /*
             Eval is a recursive function that converts a node in an AST to an AnyValue, which as the name suggests can represent any value.
@@ -96,5 +96,8 @@ namespace Interpreter {
 
         */
         AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, std::shared_ptr<SymbolTable> memTable=nullptr);
+    private:
+        std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> definedPrefabs;
+        std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> importedPrefabs; // prefabs that have a module prefix
     };
 }

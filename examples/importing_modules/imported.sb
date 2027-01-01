@@ -1,16 +1,11 @@
-use useless as u
-
 num x=5
 
 func sayHi() {
     :print("Hello! " + x)
 }
 
-// these shouldn't run since the module is being imported
-:START: {
-
-}
-
-:UPDATE: {
-
+prefab player {
+    func killPlayer() {
+        :print("Player has been bested")
+    }
 }
