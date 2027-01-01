@@ -268,7 +268,21 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
                 }
             }
 
-            TemplateObjects::Prefab::registerNewPrefab(*this, name, variables->values, functions);
+            // check to see if this prefab name already exists
+            if(definedPrefabs.find(name)!=definedPrefabs.end())
+                throwScribbleError(root->children[0], "Prefab '" + name + "' is already defined", ERR_TYPE::BAD_NAME);
+
+            // add locks to the variables that require them
+            for(auto &v : variables->values) {
+                if(!Utils::isMatrix(v.second) && Utils::isLockable(v.second.type))
+                    v.second.mu = make_shared<mutex>();
+                else
+                    v.second.mu = nullptr;
+            }
+
+            // register the prefab with this current module
+            definedPrefabs.insert({name, {variables->values, functions}});
+            ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});
             break;
         }
 
@@ -343,8 +357,16 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
                     bool needsLock = returnContext==nullptr && isLockable(dtype);
 
                     // No user specified starting value, use default (or template if it's a prefab)
-                    if(dtype == EVAL_RES_TYPE::Prefab)
-                        val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(root->children[0]->tok->lexeme), nullptr, dtype};
+                    if(dtype == EVAL_RES_TYPE::Prefab) {
+                        auto dtypeIdent = root->children[0]->tok->lexeme;
+                        auto prefabSearch = definedPrefabs.find(dtypeIdent);
+
+                        // prefab search should result in the functions and variables needed to create this prefab
+                        if(prefabSearch == definedPrefabs.end())
+                            throwScribbleError(root->children[0], "Prefab does not exist", ERR_TYPE::UNKNOWN_DTYPE);
+
+                        val = AnyValue{{1}, make_shared<TemplateObjects::Prefab>(dtypeIdent, prefabSearch->second), nullptr, dtype};
+                    }
                     else
                         val = AnyValue{{1}, defaultValueFor(dtype), needsLock ? make_shared<mutex>() : nullptr, dtype};
                 }

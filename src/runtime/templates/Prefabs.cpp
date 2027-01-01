@@ -8,18 +8,10 @@
 using namespace std;
 using namespace Interpreter;
 
-unordered_map<string, pair<SymbolTableValues, UserDefinedFuncMap>> TemplateObjects::Prefab::definedPrefabs;
-
-TemplateObjects::Prefab::Prefab(string objName) {
-    type = "UNDEFINED"; // default type if the variable is not assigned. SHOULD NOT create issues because the Scribble interpreter should catch the incorrect prefab name before constructing this
-
-    // attempt to find the requested object name and throws an error if not
-    auto search = definedPrefabs.find(objName);
-    if(search == definedPrefabs.end()) throw ScribbleErr{0,0,"Prefab does not exist",ERR_TYPE::UNKNOWN_DTYPE};
-
+TemplateObjects::Prefab::Prefab(string objName, pair<SymbolTableValues, UserDefinedFuncMap> structure) {
     type = objName;
-    variables = search->second.first;
-    functions = search->second.second;
+    variables = structure.first;
+    functions = structure.second;
 }
 
 TemplateObjects::Prefab::Prefab(Prefab* other) {
@@ -80,21 +72,4 @@ AnyValue TemplateObjects::Prefab::GetValue(Executor &, string name) {
 
     throw ScribbleErr{0,0,"Variable '" + name + "' not found.", ERR_TYPE::INVALID_SYMBOL};
     return NOVALUE;
-}
-
-void TemplateObjects::Prefab::registerNewPrefab(Executor &e, string name, SymbolTableValues variables, UserDefinedFuncMap functions) {
-    // TODO: this method isn't going to work when we have file imports
-    if(e.ValidDTypes.find(name)!=e.ValidDTypes.end())
-        throw ScribbleErr{0,0,"Prefab '" + name + "' is already defined",ERR_TYPE::BAD_NAME};
-
-    // check to see which variables need locks
-    for(auto &v : variables) {
-        if(!Utils::isMatrix(v.second) && Utils::isLockable(v.second.type))
-            v.second.mu = make_shared<mutex>();
-        else
-            v.second.mu = nullptr;
-    }
-
-    definedPrefabs.insert({name, {variables, functions}});
-    e.ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});
 }
