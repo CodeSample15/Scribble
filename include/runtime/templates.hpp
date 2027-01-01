@@ -113,6 +113,7 @@ namespace TemplateObjects {
         Interpreter::AnyValue CallFunction(Interpreter::Executor &e, std::string name, std::vector<Interpreter::AnyValue> args);
         Interpreter::AnyValue GetValue(Interpreter::Executor &e, std::string name);
 
+        static std::unordered_map<std::string, Interpreter::AnyValue> importedModules;
     private:
         Interpreter::Executor executor;
     };

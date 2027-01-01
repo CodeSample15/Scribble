@@ -5,6 +5,15 @@
 using namespace Interpreter;
 using namespace std;
 
+string Utils::toAbsolutePath(string relative) {
+    // a bit hacky, but way simpler than whatever the hell Windows has for this type of functionality
+    string oldPath = filesystem::current_path().string();
+    filesystem::current_path(filesystem::path{relative}.remove_filename());
+    string newPath = (filesystem::current_path() / filesystem::path{relative}.filename()).string();
+    filesystem::current_path(filesystem::path{oldPath});
+    return newPath;
+}
+
 void Utils::ASSERT_MAIN_THREAD(string funcName) {
     if(Interpreter::MainThreadID != nullptr && *Interpreter::MainThreadID != this_thread::get_id()) \
         throw ScribbleErr{0, 0, "Function '" + funcName + "' can only be called from main thread", ERR_TYPE::ILLEGAL_CALL};

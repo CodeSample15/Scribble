@@ -10,6 +10,9 @@
 
 //TODO: organize this mess
 namespace Utils {
+    // File related helper functions
+    std::string toAbsolutePath(std::string relative);
+
     // Threading helper functions
     void ASSERT_MAIN_THREAD(std::string funcName);
 

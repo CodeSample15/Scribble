@@ -205,18 +205,33 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
                     throwScribbleError(root->children[1], "Module name already exists in current scope: '" + moduleName + "'", ERR_TYPE::BAD_NAME);
             }
 
+            // check to see if we already imported this module already
+            auto fileAbsolutePath = toAbsolutePath(filePath);
+            auto importSearch = TemplateObjects::FileImport::importedModules.find(fileAbsolutePath);
+            if(importSearch != TemplateObjects::FileImport::importedModules.end()) {
+                memTable->values.push_back({
+                    moduleName,
+                    importSearch->second
+                });
+                break;
+            }
+
             // make new imported file variable
-            vector<string> importedFilesList = parentImports; // used for circular import detection
-            importedFilesList.push_back(moduleSrcPath);
+            vector<string> importedFilesList = parentImports;   // used for circular import detection
+            importedFilesList.push_back(moduleSrcPath);         // don't allow the imported file to import this current file
 
             shared_ptr<TemplateObjects::FileImport> importedModule;
             try {
                 importedModule = make_shared<TemplateObjects::FileImport>(this, filePath, moduleName, importedFilesList);
+                auto val = AnyValue{{1}, importedModule, nullptr, EVAL_RES_TYPE::Imported};
+
+                // add the module value to the FileImport registry so that we don't have to import it again if another file wants to use it
+                TemplateObjects::FileImport::importedModules.insert({fileAbsolutePath, val});
 
                 // if the import succeeded, add the module to the memory table
                 memTable->values.push_back({
                     moduleName,
-                    AnyValue{{1}, importedModule, nullptr, EVAL_RES_TYPE::Imported}
+                    val
                 });
             } catch (ScribbleErr &e) {
                 throwScribbleError(root, "Error when importing file", ERR_TYPE::IMPORT, make_shared<ScribbleErr>(e));

@@ -9,6 +9,8 @@
 using namespace std;
 using namespace Interpreter;
 
+unordered_map<string, AnyValue> TemplateObjects::FileImport::importedModules;
+
 TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePath, string moduleName, vector<string> &importedFiles) {
     ifstream f;
     f.open(srcFilePath);
