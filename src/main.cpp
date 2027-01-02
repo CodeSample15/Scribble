@@ -78,8 +78,18 @@ bool parse_args(int argc, char** argv, string &res) {
     if(!f.is_open()) return false;
 
     // assign the base path to the global context
-    filesystem::path p{argv[1]};
-    filesystem::current_path(p.remove_filename());
+    try {
+        filesystem::path p{argv[1]};
+        filesystem::current_path(p.remove_filename());
+    } catch (...) {
+        try {
+            filesystem::path p{"./" + string(argv[1])};
+            filesystem::current_path(p.remove_filename());
+        } catch (...) {
+            cout << "FATAL: Failed to parse path" << endl;
+            return false;
+        }
+    }
 
     string tmp = "";
     while(getline(f, tmp)) {
