@@ -3,6 +3,8 @@ use imported as mod
 :START: {
     mod_player player
     player.killPlayer()
+
+    :async(mod, "sayHi");
 }
 
 :UPDATE: {

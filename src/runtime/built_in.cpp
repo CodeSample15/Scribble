@@ -210,28 +210,49 @@ AnyValue BI_fun_async(vector<AnyValue> args) {
         throw ScribbleErr{0,0, "Unable to run async function! No main module declared", ERR_TYPE::INVALID_FUN_CALL};
     if(args.size()<1)
         throw ScribbleErr{0,0, "Function got " + to_string(args.size()) + " arguments, expected at least 1", ERR_TYPE::INVALID_FUN_CALL};
-    if(args[0].type != EVAL_RES_TYPE::String)
-        throw ScribbleErr{0,0, "Function expected arguments types <String>, <Any>, ...", ERR_TYPE::INVALID_FUN_CALL};
+
+    string funcName;
+    shared_ptr<AST_Node> funcRoot = nullptr;
+    auto executor = Interpreter::Executor::mainModulePtr;
+
+    bool moduleProvided = false;
 
     // extract the name of the function to run asynchronously
-    string funcName = *(string*)args[0].value.get();
+    if(args[0].type == EVAL_RES_TYPE::String) {
+        funcName = *(string*)args[0].value.get();
 
-    // search for the function in the current execution environment
-    auto funcRoot = Executor::mainModulePtr->Functions.find(funcName);
-    if(funcRoot == Executor::mainModulePtr->Functions.end())
-        throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
+        // search for the function in the current execution environment
+        auto funcRootSearch = Executor::mainModulePtr->Functions.find(funcName);
+        if(funcRootSearch == Executor::mainModulePtr->Functions.end())
+            throw ScribbleErr{0,0, "Function '" + funcName + "' does not exist", ERR_TYPE::INVALID_SYMBOL};
+        
+        funcRoot = funcRootSearch->second;
+    } 
+    else if(args[0].type == EVAL_RES_TYPE::Imported && args.size() > 1 && args[1].type == EVAL_RES_TYPE::String) {
+        // user passed a parent module to run the function from
+        auto castedImport = (TemplateObjects::FileImport*)args[0].value.get();
 
-    auto funcArgs = vector<AnyValue>(args.begin()+1, args.end());
-    auto params = Utils::getFuncParamsFromNode(*Interpreter::Executor::mainModulePtr, funcRoot->second);
+        funcName = *(string*)args[1].value.get();
+        funcRoot = castedImport->getFunction(funcName);
+        executor = castedImport->getExecutor();
+
+        moduleProvided = true;
+    } 
+    else {
+        throw ScribbleErr{0,0, "Function expected arguments types [<Module>], <String>, <Any>, ...", ERR_TYPE::INVALID_FUN_CALL};
+    }
+
+    auto funcArgs = vector<AnyValue>(args.begin()+(moduleProvided ? 2 : 1), args.end());
+    auto params = Utils::getFuncParamsFromNode(*Interpreter::Executor::mainModulePtr, funcRoot);
 
     // create the mem table now so that values are pass by value immediately instead of when they're queued (avoids race conditions when values leave scope)
     // this allows the function to get queued with all the values it needs instead of it fetching them once the thread gets started.
     // Create the mem table using forcePassByValue=true to avoid race conditions with unprotected shared memory
-    auto memTable = Utils::createMemTableFromArgs(funcRoot->second, params, funcArgs, true);
+    auto memTable = Utils::createMemTableFromArgs(funcRoot, params, funcArgs, true);
 
     // queue function to be ran on a separate thread
     if(ThreadManagerPtr != nullptr)
-        ThreadManagerPtr->QueueThread(funcRoot->second, memTable);
+        ThreadManagerPtr->QueueThread(executor, funcRoot, memTable);
 
     return NOVALUE;
 }

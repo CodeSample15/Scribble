@@ -8,6 +8,7 @@
 
 namespace Concurrent {
     struct queue_node {
+        Interpreter::Executor* executor;
         std::shared_ptr<AST_Node> rootNode;
         std::shared_ptr<Interpreter::SymbolTable> memTable;
 
@@ -16,14 +17,13 @@ namespace Concurrent {
 
     class ThreadManager {
     public:
-        ThreadManager(Interpreter::Executor* e);
+        ThreadManager();
         ~ThreadManager();
 
         void start();
         void stop();
-        void QueueThread(std::shared_ptr<AST_Node> node, std::shared_ptr<Interpreter::SymbolTable> memTable);
+        void QueueThread(Interpreter::Executor* executor, std::shared_ptr<AST_Node> node, std::shared_ptr<Interpreter::SymbolTable> memTable);
     private:
-        Interpreter::Executor* executor;
         std::shared_ptr<queue_node> threadQueue; // queue of root nodes ready to be started as threads 
 
         std::vector<std::shared_ptr<bool>> doneFlags;

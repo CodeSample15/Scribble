@@ -72,7 +72,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
 
     switch(root->type) {
         case NODE_TYPE::PROGRAM: {
-            Concurrent::ThreadManager tmanager(this);
+            Concurrent::ThreadManager tmanager;
 
             InitRuntime();
             BuiltIn::assignThreadManager(&tmanager);

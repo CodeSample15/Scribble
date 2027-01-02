@@ -119,3 +119,14 @@ AnyValue TemplateObjects::FileImport::GetValue(Executor&, std::string name) {
     throw ScribbleErr{0, 0, "Module does not contain variable '" + name + "'", ERR_TYPE::INVALID_SYMBOL};
     return AnyValue{};
 }
+
+shared_ptr<AST_Node> TemplateObjects::FileImport::getFunction(string name) {
+    auto funcSearch = executor.Functions.find(name);
+    if(funcSearch == executor.Functions.end()) 
+        throw ScribbleErr{0,0, "Function '" + name + "' doesn't exist", ERR_TYPE::INVALID_FUN_CALL};
+    return funcSearch->second;
+}
+
+Interpreter::Executor* TemplateObjects::FileImport::getExecutor() {
+    return &executor;
+}
