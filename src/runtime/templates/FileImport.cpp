@@ -43,12 +43,9 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
         }
     }
 
-    // set the working directory to where this current source file is so that each file can import from it's own relative path
-    filesystem::current_path(filesystem::path{srcFilePath}.remove_filename());
-
     // create a new executor and assign the module name
     executor = Interpreter::Executor();
-    executor.moduleSrcPath = (filesystem::current_path() / filesystem::path{srcFilePath}.filename()).string();
+    executor.moduleSrcPath = Utils::toAbsolutePath(srcFilePath);
     executor.moduleSrcCode = make_shared<string>(src);
 
     // check to see if this is a circular import
@@ -57,6 +54,9 @@ TemplateObjects::FileImport::FileImport(Executor* parentModule, string srcFilePa
     importedFiles.push_back(executor.moduleSrcPath);
     executor.parentImports = importedFiles;
     
+    // set the working directory to where this current source file is so that each file can import from it's own relative path
+    filesystem::current_path(filesystem::path{srcFilePath}.remove_filename());
+
     // execute the file to collect the functions and global variables
     auto memTableTmp = make_shared<Interpreter::SymbolTable>();
     try { // this outer try is to catch any internal error when loading and append the executor source code to it

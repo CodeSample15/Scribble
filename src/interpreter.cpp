@@ -182,6 +182,7 @@ AnyValue Interpreter::Executor::eval(shared_ptr<AST_Node> root, shared_ptr<AnyVa
         case NODE_TYPE::IMPORT_STATEMENT: {
             string oldPath = filesystem::current_path().string();
             ContextManager ([oldPath]{ filesystem::current_path(oldPath); }); // used to restore the old working directory after this file import completes
+            filesystem::current_path(filesystem::path{moduleSrcPath});
 
             string filePath = ".";
             auto pathNode = root->children[0];

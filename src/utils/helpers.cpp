@@ -6,12 +6,7 @@ using namespace Interpreter;
 using namespace std;
 
 string Utils::toAbsolutePath(string relative) {
-    // a bit hacky, but way simpler than whatever the hell Windows has for this type of functionality
-    string oldPath = filesystem::current_path().string();
-    filesystem::current_path(filesystem::path{relative}.remove_filename());
-    string newPath = (filesystem::current_path() / filesystem::path{relative}.filename()).string();
-    filesystem::current_path(filesystem::path{oldPath});
-    return newPath;
+    return filesystem::absolute(filesystem::path(relative)).string();
 }
 
 void Utils::ASSERT_MAIN_THREAD(string funcName) {
