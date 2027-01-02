@@ -5,6 +5,15 @@
 using namespace Interpreter;
 using namespace std;
 
+string Utils::toAbsolutePath(string relative) {
+    // a bit hacky, but way simpler than whatever the hell Windows has for this type of functionality
+    string oldPath = filesystem::current_path().string();
+    filesystem::current_path(filesystem::path{relative}.remove_filename());
+    string newPath = (filesystem::current_path() / filesystem::path{relative}.filename()).string();
+    filesystem::current_path(filesystem::path{oldPath});
+    return newPath;
+}
+
 void Utils::ASSERT_MAIN_THREAD(string funcName) {
     if(Interpreter::MainThreadID != nullptr && *Interpreter::MainThreadID != this_thread::get_id()) \
         throw ScribbleErr{0, 0, "Function '" + funcName + "' can only be called from main thread", ERR_TYPE::ILLEGAL_CALL};
@@ -225,10 +234,10 @@ void Utils::castAndAssign(AnyValue &val, double newVal, bool inPlace) {
     }
 }
 
-void Utils::indexVariable(AnyValue* val, AST_Node* idx, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
+void Utils::indexVariable(Executor &e, AnyValue* val, AST_Node* idx, MutexPtrVec &ownedLocks, shared_ptr<SymbolTable> memTable) {
     vector<int> index;
     for(auto &indexNode : idx->children) {
-        AnyValue dim = eval(indexNode, nullptr, ownedLocks, memTable);
+        AnyValue dim = e.eval(indexNode, nullptr, ownedLocks, memTable);
         index.push_back(
             extractNumValue(dim, indexNode)
         );
@@ -309,12 +318,12 @@ shared_ptr<SymbolTable> Utils::createMemTableFromArgs(shared_ptr<AST_Node> root,
     return funMemTable;
 }
 
-param_collection_t Utils::getFuncParamsFromNode(std::shared_ptr<AST_Node> node) {
+param_collection_t Utils::getFuncParamsFromNode(Executor &e, std::shared_ptr<AST_Node> node) {
     param_collection_t params;
     for(auto &child : node->children) {
         if(child->type == NODE_TYPE::PARAMETERS) {
             for(size_t i=0; i<child->children.size()-1; i+=2) {
-                EVAL_RES_TYPE type = dtypeFromIdent(child->children[i]);
+                EVAL_RES_TYPE type = dtypeFromIdent(e, child->children[i]);
                 bool isArray = child->children[i]->children.size() > 0;
 
                 string name = child->children[i+1]->tok->lexeme;
@@ -328,13 +337,13 @@ param_collection_t Utils::getFuncParamsFromNode(std::shared_ptr<AST_Node> node) 
     return params;
 }
 
-EVAL_RES_TYPE Utils::dtypeFromIdent(shared_ptr<AST_Node> node) {
+EVAL_RES_TYPE Utils::dtypeFromIdent(Executor &e, shared_ptr<AST_Node> node) {
     if(node == nullptr || node->type != NODE_TYPE::VAR_TYPE)
         throwScribbleError(node, "Variable type", ERR_TYPE::EXPECTED);
 
-    auto it = ValidDTypes.find(node->tok->lexeme);
+    auto it = e.ValidDTypes.find(node->tok->lexeme);
 
-    if(it == ValidDTypes.end()) 
+    if(it == e.ValidDTypes.end()) 
         throwScribbleError(node, "Data type not recognized", ERR_TYPE::UNKNOWN_DTYPE);
 
     return it->second;

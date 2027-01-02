@@ -13,7 +13,7 @@ void PrintSErrMessage(ScribbleErr e, string &source) {
         for(size_t i=0; i<e.col + to_string(e.line+1).size(); i++) col_spacing += ' ';
 
         cout << endl;
-        cout << "  " << e.line+1 << ": " << get_line_from_source(source, e.line) << endl;
+        cout << "  " << e.line+1 << ": " << get_line_from_source(e.src==nullptr ? source : *e.src, e.line) << endl;
         cout << "    " << col_spacing << "^" << endl;
         cout << "  " << errmsg(e.type) << endl;
         if(e.msg.size()!=0)
@@ -65,6 +65,8 @@ string errmsg(ERR_TYPE t) {
             return "Out of bounds";
         case ERR_TYPE::FILE_ERROR:
             return "File error";
+        case ERR_TYPE::IMPORT:
+            return "Import error";
         case ERR_TYPE::ILLEGAL_CALL:
             return "Illegal function call";
         default:

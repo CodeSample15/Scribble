@@ -54,7 +54,9 @@ void test_function(string funName, shared_ptr<AST_Node> program) {
                 auto rtnCtx = make_shared<Interpreter::AnyValue>();
                 rtnCtx->type = Interpreter::EVAL_RES_TYPE::EMPTY;
                 MutexPtrVec ownedLocksTmp;
-                Interpreter::eval(
+                Interpreter::Executor executor;
+                Interpreter::Executor::mainModulePtr = &executor;
+                executor.eval(
                     function->children[1], // evaluate the body of the function
                     rtnCtx,
                     ownedLocksTmp,

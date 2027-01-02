@@ -8,18 +8,10 @@
 using namespace std;
 using namespace Interpreter;
 
-unordered_map<string, pair<SymbolTableValues, UserDefinedFuncMap>> TemplateObjects::Prefab::definedPrefabs;
-
-TemplateObjects::Prefab::Prefab(string objName) {
-    type = "UNDEFINED"; // default type if the variable is not assigned. SHOULD NOT create issues because the Scribble interpreter should catch the incorrect prefab name before constructing this
-
-    // attempt to find the requested object name and throws an error if not
-    auto search = definedPrefabs.find(objName);
-    if(search == definedPrefabs.end()) throw ScribbleErr{0,0,"Prefab does not exist",ERR_TYPE::UNKNOWN_DTYPE};
-
+TemplateObjects::Prefab::Prefab(string objName, pair<SymbolTableValues, UserDefinedFuncMap> structure) {
     type = objName;
-    variables = search->second.first;
-    functions = search->second.second;
+    variables = structure.first;
+    functions = structure.second;
 }
 
 TemplateObjects::Prefab::Prefab(Prefab* other) {
@@ -45,14 +37,14 @@ TemplateObjects::Prefab::Prefab(Prefab* other) {
     functions = other->functions;
 }
 
-AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> args) {
+AnyValue TemplateObjects::Prefab::CallFunction(Executor &e, string name, vector<AnyValue> args) {
     auto funcSearch = functions.find(name);
     if(funcSearch == functions.end()) 
         throw ScribbleErr{0,0, "Function '" + name + "' doesn't exist", ERR_TYPE::INVALID_FUN_CALL};
     auto funPtr = funcSearch->second;
 
     // prep the environment
-    auto params = Utils::getFuncParamsFromNode(funPtr);
+    auto params = Utils::getFuncParamsFromNode(e, funPtr);
     auto funMemTable = Utils::createMemTableFromArgs(nullptr, params, args);
 
     // add the object's own variables to the stack
@@ -65,14 +57,14 @@ AnyValue TemplateObjects::Prefab::CallFunction(string name, vector<AnyValue> arg
 
     // execute the function body
     MutexPtrVec ownedLocksTmp;
-    eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
+    e.eval(funPtr->children[funPtr->children.size()-1], funcReturnCtx, ownedLocksTmp, funMemTable);
 
     // we need to return the value stored in the return context since the eval statement above runs a body. Bodies don't return anything, but they do set the
     // return context if `return` is called.
     return *funcReturnCtx;
 }
 
-AnyValue TemplateObjects::Prefab::GetValue(string name) {
+AnyValue TemplateObjects::Prefab::GetValue(Executor &, string name) {
     for(auto &[searchName, var] : variables) {
         if(searchName == name)
             return var;
@@ -80,21 +72,4 @@ AnyValue TemplateObjects::Prefab::GetValue(string name) {
 
     throw ScribbleErr{0,0,"Variable '" + name + "' not found.", ERR_TYPE::INVALID_SYMBOL};
     return NOVALUE;
-}
-
-void TemplateObjects::Prefab::registerNewPrefab(string name, SymbolTableValues variables, UserDefinedFuncMap functions) {
-    // TODO: this method isn't going to work when we have file imports
-    if(ValidDTypes.find(name)!=ValidDTypes.end())
-        throw ScribbleErr{0,0,"Prefab '" + name + "' is already defined",ERR_TYPE::BAD_NAME};
-
-    // check to see which variables need locks
-    for(auto &v : variables) {
-        if(!Utils::isMatrix(v.second) && Utils::isLockable(v.second.type))
-            v.second.mu = make_shared<mutex>();
-        else
-            v.second.mu = nullptr;
-    }
-
-    definedPrefabs.insert({name, {variables, functions}});
-    Interpreter::ValidDTypes.insert({name, EVAL_RES_TYPE::Prefab});
 }

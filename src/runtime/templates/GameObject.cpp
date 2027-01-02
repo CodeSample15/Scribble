@@ -29,19 +29,20 @@ TemplateObjects::GameObject::GameObject() : fieldMutex(make_shared<mutex>()) {
 
 TemplateObjects::GameObject::GameObject(GameObject* other) : GameObject() {
     // copy each value over from the other object
+    Executor emptyExecutor;
     for(auto &i : variables) {
         // don't have to lock the current GameObject since it's still being constructed
-        lock_guard<mutex> lk(*other->GetValue(i.first).mu);
+        lock_guard<mutex> lk(*other->GetValue(emptyExecutor, i.first).mu);
 
         switch(i.second.type) {
             case EVAL_RES_TYPE::Num:
-                *(SCRIBBLE_NUM_REP*)i.second.value.get() = *(SCRIBBLE_NUM_REP*) other->GetValue(i.first).value.get();
+                *(SCRIBBLE_NUM_REP*)i.second.value.get() = *(SCRIBBLE_NUM_REP*) other->GetValue(emptyExecutor, i.first).value.get();
                 break;
             case EVAL_RES_TYPE::Float:
-                *(SCRIBBLE_FLOAT_REP*)i.second.value.get() = *(SCRIBBLE_FLOAT_REP*) other->GetValue(i.first).value.get();
+                *(SCRIBBLE_FLOAT_REP*)i.second.value.get() = *(SCRIBBLE_FLOAT_REP*) other->GetValue(emptyExecutor, i.first).value.get();
                 break;
             case EVAL_RES_TYPE::Bool:
-                *(bool*)i.second.value.get() = *(bool*) other->GetValue(i.first).value.get();
+                *(bool*)i.second.value.get() = *(bool*) other->GetValue(emptyExecutor, i.first).value.get();
                 break;
             default:
                 log("WARNING: Scribble developer screwed up, Object clone resulted in unexpected variable type being cloned");
@@ -50,7 +51,7 @@ TemplateObjects::GameObject::GameObject(GameObject* other) : GameObject() {
     }
 }
 
-AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue> args) {
+AnyValue TemplateObjects::GameObject::CallFunction(Executor &, string name, vector<AnyValue> args) {
     if(name == "draw") {
         Utils::ASSERT_MAIN_THREAD("draw");
         
@@ -154,7 +155,7 @@ AnyValue TemplateObjects::GameObject::CallFunction(string name, vector<AnyValue>
     return AnyValue{};
 }
 
-AnyValue TemplateObjects::GameObject::GetValue(string name) {
+AnyValue TemplateObjects::GameObject::GetValue(Executor &, string name) {
     for(auto &i : variables) {
         if(i.first == name)
             return i.second;

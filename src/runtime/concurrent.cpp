@@ -29,8 +29,9 @@ void Concurrent::ThreadManager::stop() {
     }
 }
 
-void Concurrent::ThreadManager::QueueThread(shared_ptr<AST_Node> node, shared_ptr<Interpreter::SymbolTable> memTable) {
+void Concurrent::ThreadManager::QueueThread(Interpreter::Executor* executor, shared_ptr<AST_Node> node, shared_ptr<Interpreter::SymbolTable> memTable) {
     std::shared_ptr<queue_node> next = make_shared<queue_node>();
+    next->executor = executor;
     next->rootNode = node;
     next->memTable = memTable;
 
@@ -50,6 +51,7 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             } while(next!=nullptr && !atomic_compare_exchange_weak(&threadQueue, &next, next->next));
 
             // extract information from popped item
+            auto executor = next->executor;
             auto root = next->rootNode;
             auto funcStack = next->memTable;
 
@@ -60,17 +62,17 @@ void Concurrent::ThreadManager::managerThreadFunc() {
             // keep track of the function's done flag so we can join the thread when it's done running
             doneFlags.push_back(donePtr);
 
-            threads.push_back(thread([donePtr, root, funcStack, funcName] {
+            threads.push_back(thread([donePtr, executor, root, funcStack, funcName] {
                 try {
                     auto returnCtx = make_shared<Interpreter::AnyValue>();
                     returnCtx->type = Interpreter::EVAL_RES_TYPE::EMPTY;
                     MutexPtrVec ownedLocksTmp;
-                    Interpreter::eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
+                    executor->eval(root->children[root->children.size()-1], returnCtx, ownedLocksTmp, funcStack);
                 } catch(ScribbleErr &e) {
                     if(Interpreter::ThreadStopFlag == nullptr || !*Interpreter::ThreadStopFlag) {
                         logErr("Parallel function call '" + funcName + "' failed at [line, col] = (" + to_string(e.line+1) + ", " + to_string(e.col+1) + ")\nReason: ");
-                        string emptySrc = "";
-                        PrintSErrMessage(e, emptySrc);
+                        string srcCode = executor->moduleSrcCode!=nullptr ? *executor->moduleSrcCode : "";
+                        PrintSErrMessage(e, srcCode);
                     }
                 }
 

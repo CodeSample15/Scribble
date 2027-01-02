@@ -1,5 +1,6 @@
 #include <iostream>
 #include <fstream>
+#include <filesystem>
 #include <string>
 
 #include "main.hpp"
@@ -54,9 +55,12 @@ int main(int argc, char** argv) {
 
         cout << "Running program" << endl;
         MutexPtrVec ownedLocksTmp;
-        Interpreter::eval(make_shared<AST_Node>(AST), nullptr, ownedLocksTmp);
+        Interpreter::Executor e;
+        Interpreter::Executor::mainModulePtr = &e;
+
+        e.eval(make_shared<AST_Node>(AST), nullptr, ownedLocksTmp);
     }
-    catch (ScribbleErr e) {
+    catch (ScribbleErr &e) {
         PrintSErrMessage(e, input);
         for(auto &err : nibbler.getErrs()) {
             PrintSErrMessage(err, input);
@@ -72,6 +76,10 @@ bool parse_args(int argc, char** argv, string &res) {
     ifstream f;
     f.open(argv[1]);
     if(!f.is_open()) return false;
+
+    // assign the base path to the global context
+    filesystem::path p{argv[1]};
+    filesystem::current_path(p.remove_filename());
 
     string tmp = "";
     while(getline(f, tmp)) {

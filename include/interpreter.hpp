@@ -32,6 +32,8 @@ namespace Interpreter {
         Texture,
         GameObject,
         Prefab,
+
+        Imported
     };
 
     struct AnyValue {
@@ -47,6 +49,7 @@ namespace Interpreter {
     };
 
     extern SymbolTableValues BuiltInVariables;
+    extern PreMadeFunctions BuiltInFunctions;
 
     // Multithreading context variables
     extern std::shared_ptr<std::atomic<bool>> ThreadStopFlag;   // Global flag that will stop all concurrent threads from running once the main Scribble thread is shut down
@@ -54,31 +57,47 @@ namespace Interpreter {
 
     extern std::shared_ptr<AST_Node> StartFunction;
     extern std::shared_ptr<AST_Node> UpdateFunction;
-    extern SymbolTableValues GlobalMemory;
-    extern UserDefinedFuncMap Functions;
-    extern PreMadeFunctions BuiltInFunctions;
-    extern std::unordered_map<std::string, EVAL_RES_TYPE> ValidDTypes;
 
     void InitRuntime();
 
-    /*
-        Eval is a recursive function that converts a node in an AST to an AnyValue, which as the name suggests can represent any value.
+    class Executor {
+    public:
+        Executor();
 
-        Params:
-            - root: The node to start a tree-walk evaluation from
+        SymbolTableValues GlobalMemory;
+        UserDefinedFuncMap Functions;
+        std::unordered_map<std::string, EVAL_RES_TYPE> ValidDTypes;
 
-            - returnContext: A pointer to a shared resource between each recursive call. If a function returns, 
-            it will set the value pointed to by returnContext to the return value. All other recursive calls will see this change
-            and stop evaluating. 
+        std::string moduleSrcPath;
+        std::shared_ptr<std::string> moduleSrcCode; // used for printing error messages
+        std::vector<std::string> parentImports; // used to track circular imports 
 
-            - ownedLocks: a vector that keeps track of each owned global variables by this call to eval. This is used to prevent deadlock
-            when the same shared resource is referenced more than once in one line of execution
+        static Executor* mainModulePtr;
 
-            - memTable: a pointer to the function call's memory table.
+        void importPrefabsFrom(Executor* other, std::string modName); // retrieves all defined prefabs from the "other" executor, adds a module prefix to their names and adds them to the importedPrefabs map
 
-            - readOnlyStopFlag: Only used for coroutines, this will be set to true when the function should terminate immediately, regardless
-            of how much more it needs to execute. This is to keep shutdown of Scribble programs quick when the main thread terminates.
+        /*
+            Eval is a recursive function that converts a node in an AST to an AnyValue, which as the name suggests can represent any value.
 
-    */
-    AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, std::shared_ptr<SymbolTable> memTable=nullptr);
+            Params:
+                - root: The node to start a tree-walk evaluation from
+
+                - returnContext: A pointer to a shared resource between each recursive call. If a function returns, 
+                it will set the value pointed to by returnContext to the return value. All other recursive calls will see this change
+                and stop evaluating. 
+
+                - ownedLocks: a vector that keeps track of each owned global variables by this call to eval. This is used to prevent deadlock
+                when the same shared resource is referenced more than once in one line of execution
+
+                - memTable: a pointer to the function call's memory table.
+
+                - readOnlyStopFlag: Only used for coroutines, this will be set to true when the function should terminate immediately, regardless
+                of how much more it needs to execute. This is to keep shutdown of Scribble programs quick when the main thread terminates.
+
+        */
+        AnyValue eval(std::shared_ptr<AST_Node> root, std::shared_ptr<AnyValue> returnContext, MutexPtrVec &ownedLocks, std::shared_ptr<SymbolTable> memTable=nullptr);
+    private:
+        std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> definedPrefabs;
+        std::unordered_map<std::string, std::pair<SymbolTableValues, UserDefinedFuncMap>> importedPrefabs; // prefabs that have a module prefix
+    };
 }
